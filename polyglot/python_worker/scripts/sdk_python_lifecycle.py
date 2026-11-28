@@ -6,13 +6,14 @@ import os
 import signal
 import sys
 from contextlib import asynccontextmanager
+from datetime import datetime
 from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from durable_workflow import Client, Worker, activity, serializer, workflow
-from durable_workflow.errors import WorkflowAlreadyStarted
+from durable_workflow.errors import WorkflowAlreadyStarted, WorkflowCancelled, WorkflowTerminated, WorkflowTimedOut
 
 from activity_effects_service import EffectLedger
 
@@ -133,9 +134,11 @@ async def verify_chain(client, workflow_id, handles, snapshots, signal_ids, ledg
     run_ids = [handle.run_id for handle in handles]
     if (chain.workflow_id != workflow_id or chain.run_count != 3 or len(set(run_ids)) != 3
             or [run.run_id for run in chain.runs] != run_ids or [run.run_number for run in chain.runs] != [1, 2, 3]
-            or [run.closed_reason for run in chain.runs[:2]] != ["continued", "continued"]
             or (await client.describe_workflow(workflow_id)).run_id != run_ids[-1]):
-        raise RuntimeError("The visible run chain lost its original order, logical identity or current run.")
+        raise RuntimeError(f"Run list did not match the original IDs and order: {chain!r}.")
+    predecessors = await asyncio.gather(*(handle.describe_run() for handle in handles[:2]))
+    if [(run.run_id, run.closed_reason) for run in predecessors] != [(run_id, "continued") for run_id in run_ids[:2]]:
+        raise RuntimeError("Selected-run descriptions lost the original predecessor close reasons.")
 
     decisions, effects, histories = [], [], []
     for index, (handle, snapshot, signal_id, step) in enumerate(zip(handles, snapshots, signal_ids, result["steps"], strict=True)):
@@ -187,6 +190,52 @@ async def verify_start_policy(client, options, original_run_id, closed=False):
         raise RuntimeError(f"Duplicate workflow start was accepted under {policy}.")
 
 
+async def verify_terminal(client, queue, case):
+    workflow_id = f"{queue}-{case}"
+    timeout = 12 if case == "deadline" else 60
+    started = await client.start_workflow(workflow_type=WORKFLOW, task_queue=queue, workflow_id=workflow_id,
+                                          input=[workflow_id, 1, []], execution_timeout_seconds=120,
+                                          run_timeout_seconds=timeout)
+    handle, waiting = await wait_for_generation(client, workflow_id, 1)
+    pending = await handle.describe_run()
+    if handle.run_id != started.run_id:
+        raise RuntimeError("The terminal operation lost its original workflow run.")
+    reason = f"Python lifecycle {case}"
+    if case == "cancel":
+        expected, event_type, status = WorkflowCancelled, "WorkflowCancelled", "cancelled"
+        await handle.cancel(reason=reason)
+    elif case == "terminate":
+        expected, event_type, status = WorkflowTerminated, "WorkflowTerminated", "terminated"
+        await handle.terminate(reason=reason)
+    else:
+        expected, event_type, status = WorkflowTimedOut, "WorkflowTimedOut", "failed"
+    try:
+        await handle.result(timeout=30, poll_interval=0.2)
+    except expected as error:
+        outcome = str(error)
+    else:
+        raise RuntimeError(f"Expected the Python client to raise {expected.__name__}.")
+
+    events = [event async for event in handle.iter_history()]
+    terminal = one(events, event_type)
+    detailed = await handle.describe_run()
+    chain = await handle.list_runs()
+    if (events[:len(waiting)] != waiting or detailed.status != status or chain.run_count != 1
+            or chain.runs[0].run_id != handle.run_id):
+        raise RuntimeError("The terminal operation changed the run identity or durable wait history.")
+    if case == "deadline":
+        recorded_at = datetime.fromisoformat(terminal["timestamp"])
+        if (detailed.closed_reason != "run_timeout" or pending.run_timeout_seconds != timeout
+                or not pending.run_deadline_at or not pending.execution_deadline_at
+                or not (datetime.fromisoformat(pending.run_deadline_at) <= recorded_at
+                        < datetime.fromisoformat(pending.execution_deadline_at))):
+            raise RuntimeError("The typed deadline result did not match the recorded run deadline.")
+    elif terminal["payload"].get("reason") != reason or outcome != reason:
+        raise RuntimeError("The terminal event or typed Python error lost the operation reason.")
+    return {"run_id": handle.run_id, "status": status, "closed_reason": detailed.closed_reason,
+            "typed_outcome": expected.__name__, "history": events}
+
+
 async def qualify(ledger_path):
     installed = version("durable-workflow")
     if installed != os.environ["DURABLE_WORKFLOW_PYTHON_SDK_VERSION"]:
@@ -220,12 +269,16 @@ async def qualify(ledger_path):
                 signal_ids.append(await record_advance(handle, index + 1, waiting, worker_offline=index < 2))
                 if index == 2:
                     result = await handle.result(timeout=20, poll_interval=0.15)
+                    cases = ("cancel", "terminate", "deadline")
+                    async with asyncio.TaskGroup() as group:
+                        terminal_results = {case: group.create_task(verify_terminal(client, queue, case)) for case in cases}
         if len({worker["pid"] for worker in workers}) != 3:
             raise RuntimeError("The successor workers did not start as distinct processes.")
         await verify_start_policy(client, options, handles[-1].run_id, closed=True)
         evidence = await verify_chain(client, workflow_id, handles, snapshots, signal_ids, ledger, result)
         print(json.dumps({"status": "pass", "server_image": os.environ["DURABLE_SERVER_IMAGE"],
                           "python_sdk": installed, "workers": workers,
+                          "terminal_cases": {case: task.result() for case, task in terminal_results.items()},
                           "signals_while_offline": signal_ids[:2], **evidence}, sort_keys=True))
 
 

@@ -113,7 +113,10 @@ decisions, activity receipts and signal identities. A local downstream ledger
 records one activity delivery and one effect per generation. The Python client
 also checks the original open-run identity returned by `use-existing` and the
 typed refusal for duplicate starts after the workflow closes. The command
-emits the run histories and ledger receipts as JSON.
+checks typed cancellation, termination and deadline outcomes on three other
+original runs. The deadline check compares the terminal event with the
+recorded run and execution deadlines. The command emits the histories and
+ledger receipts as JSON.
 
 ## Managed worker presence
 
