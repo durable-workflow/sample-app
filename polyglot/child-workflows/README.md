@@ -75,6 +75,21 @@ runs must show Cancelled under the original root budget. The browser checks
 also reject unhandled errors and horizontal overflow. Browser time is outside
 the 30-second cleanup measurement.
 
+Each parent and child pairing also covers direct `TRY_CANCEL` and `ABANDON`.
+With `TRY_CANCEL`, the original parent finishes cleanup while the child still
+has its original shielded cleanup timer open. With `ABANDON`, the child keeps
+its original wait and returns its own result after the completion signal.
+Both cases check that the late child outcome leaves the closed parent history
+intact.
+
+For normal parent completion, each pairing starts a child and holds it at its
+original wait. A signal then lets the parent complete with that child still
+open. The child either keeps running (`abandon`), closes immediately as
+Cancelled (`request_cancel`), completes cooperative cleanup under the recorded
+parent-close origin (`request_cancellation`), or closes as Terminated
+(`terminate`). These 36 normal parent-close cases and 18 direct cancellation
+cases add 54 original pairs to the same published-artifact experiment.
+
 The command prints the tuple, digest, UTC interval, results and original
 identities. Its exit trap removes the task stack, volumes and fixture images on
 success or failure. After an external interruption, remove the same project:

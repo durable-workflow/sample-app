@@ -18,7 +18,8 @@ DIRECTIONS = tuple((parent, child) for parent in RUNTIMES for child in RUNTIMES)
 PARENT_EVENTS = {"WorkflowStarted", "ChildWorkflowScheduled", "ChildRunStarted",
                  "ChildRunCompleted", "ChildRunFailed", "ChildRunCancelled", "ChildRunTerminated",
                  "WorkflowCompleted", "WorkflowFailed", "WorkflowCancelled", "WorkflowTerminated"}
-TERMINAL_EVENTS = {"WorkflowCompleted", "WorkflowFailed", "WorkflowCancelled", "WorkflowTerminated"}
+TERMINAL_EVENTS = {"WorkflowCompleted", "WorkflowFailed", "WorkflowCancelled", "WorkflowTerminated", "WorkflowTimedOut"}
+CLOSED_STATUSES = {"completed", "failed", "cancelled", "terminated", "timed_out"}
 CANCELLATION_ACTOR = {"id": "legacy-token", "label": "Admin", "type": "auth:token"}
 CANCELLATION_OBSERVATION_SECONDS = 30
 
@@ -205,25 +206,30 @@ async def failure(client):
 
 async def park(client, behavior="wait"):
     for parent, child in DIRECTIONS:
-        _, record = await start(client, parent, child, behavior)
-        deadline = asyncio.get_running_loop().time() + 90
-        while asyncio.get_running_loop().time() < deadline:
-            parent_execution, history = await observe(client, record["parent_workflow_id"], record["parent_run_id"])
-            if any(event["event_type"] == "ChildRunStarted" for event in history["events"]):
-                record.update(child_identity(history, record["child_type"]))
-                child_execution, child_history = await observe(client, record["child_workflow_instance_id"], record["child_workflow_run_id"])
-                if any(event["event_type"] in TERMINAL_EVENTS for event in child_history["events"]):
-                    terminal = [event for event in child_history["events"] if event["event_type"] in TERMINAL_EVENTS]
-                    emit(scenario="child-closed-before-wait", **record, parent_status=parent_execution.status,
-                         child_status=child_execution.status, terminal_events=terminal)
-                    raise RuntimeError("Recovery child closed before reaching its signal wait.")
-                if parent_execution.status == "waiting" and child_execution.status == "waiting":
-                    record.update(wait_identity(child_history, child))
-                    emit(scenario="child-parked", **record)
-                    break
-            await asyncio.sleep(.25)
-        else:
-            raise RuntimeError(f"Child did not reach its signal wait: {record!r}")
+        emit(scenario="child-parked", **await park_pair(client, parent, child, behavior))
+
+
+async def park_pair(client, parent, child, behavior):
+    _, record = await start(client, parent, child, behavior)
+    deadline = asyncio.get_running_loop().time() + 90
+    while asyncio.get_running_loop().time() < deadline:
+        parent_execution, history = await observe(client, record["parent_workflow_id"], record["parent_run_id"])
+        if parent_execution.status in CLOSED_STATUSES:
+            raise RuntimeError(f"Parent closed before its child wait: {parent}/{child} {behavior}: {history['events']!r}")
+        if any(event["event_type"] == "ChildRunStarted" for event in history["events"]):
+            record.update(child_identity(history, record["child_type"]))
+            child_execution, child_history = await observe(client, record["child_workflow_instance_id"], record["child_workflow_run_id"])
+            if any(event["event_type"] in TERMINAL_EVENTS for event in child_history["events"]):
+                terminal = [event for event in child_history["events"] if event["event_type"] in TERMINAL_EVENTS]
+                emit(scenario="child-closed-before-wait", **record, parent_status=parent_execution.status,
+                     child_status=child_execution.status, terminal_events=terminal)
+                raise RuntimeError("Recovery child closed before reaching its signal wait.")
+            if parent_execution.status == "waiting" and child_execution.status == "waiting":
+                record.update(wait_identity(child_history, child))
+                return record
+        await asyncio.sleep(.25)
+    parent_kinds = [event["event_type"] for event in history["events"]]
+    raise RuntimeError(f"Child did not reach its signal wait: {record!r}; parent was {parent_execution.status} with {parent_kinds!r}.")
 
 
 async def release(client):
@@ -601,11 +607,184 @@ async def cancellation_verify(client):
     emit(scenario="child-cooperative-principal-transport-pass", **verify_cancellation_transport(records(), receipts))
 
 
+async def closed_history(client, workflow_id, run_id, expected, seconds=45):
+    async with asyncio.timeout(seconds):
+        while True:
+            execution, history = await observe(client, workflow_id, run_id)
+            if execution.status in CLOSED_STATUSES:
+                if execution.status != expected:
+                    raise RuntimeError(f"Expected {expected} for {run_id}, got {execution.status}: {history['events']!r}")
+                return history
+            await asyncio.sleep(.1)
+
+
+def terminal(history, kind):
+    events = [event for event in history["events"] if event["event_type"] in TERMINAL_EVENTS]
+    if len(events) != 1 or events[0]["event_type"] != kind:
+        raise RuntimeError(f"Expected exactly one {kind}, got {events!r}.")
+    return events[0]
+
+
+def verify_policy(record, parent, cancellation, parent_close):
+    scheduled = one(parent, "ChildWorkflowScheduled")["payload"]
+    if (scheduled.get("cancellation_policy") != cancellation or scheduled.get("parent_close_policy") != parent_close
+            or any(record[key] != value for key, value in child_identity(parent, record["child_type"]).items())):
+        raise RuntimeError("Child policy or relationship differs from the original schedule.")
+
+
+def verify_policy_cleanup(history, role, runtime, context):
+    cancelled = terminal(history, "WorkflowCancelled")
+    delivery = one(history, "CooperativeCancellationDelivered")["payload"]
+    cleanup = cancelled["payload"].get("cancellation_cleanup", {})
+    values = markers(history, role, runtime)
+    if (delivery.get("cancellation") != context or cleanup.get("outcome") != "completed"
+            or cleanup.get("request_id") != context["request_id"]
+            or cleanup.get("cleanup_deadline_at") != context["cleanup_deadline_at"]
+            or cleanup.get("delivery_sequence") != delivery.get("sequence")
+            or len(values) != 2 or any(value["context"] != context for value in values)
+            or not 0 < values[1]["remaining"] <= values[0]["remaining"]
+            or instant(cancelled["timestamp"]) >= instant(context["cleanup_deadline_at"])):
+        raise RuntimeError("Policy cancellation did not finish the original recorded cleanup under its deadline.")
+    return cancelled
+
+
+async def finish_original_child(client, record):
+    child = client.get_workflow_handle(record["child_workflow_instance_id"], run_id=record["child_workflow_run_id"])
+    await child.signal("child-finish")
+    history = await closed_history(client, record["child_workflow_instance_id"], record["child_workflow_run_id"], "completed")
+    closed = terminal(history, "WorkflowCompleted")
+    value = serializer.decode_envelope(closed["payload"]["output"], codec="avro")
+    if not same_result(value, {"runtime": record["child"], "value": record["value"]}):
+        raise RuntimeError("Independent child lost the original input or result.")
+    verify_resume(history, {**record, "signal_id": one(history, "SignalReceived")["payload"]["signal_id"]})
+    return history
+
+
+async def direct_child_policy(client, record, policy):
+    parent_handle = client.get_workflow_handle(record["parent_workflow_id"], run_id=record["parent_run_id"])
+    reply = await parent_handle.request_cancellation(reason="SDK child cancellation conformance", cleanup_timeout_seconds=30)
+    record["root_request"] = reply["cancellation_request"]
+    if reply.get("duplicate") or (instant(record["root_request"]["cleanup_deadline_at"])
+            - instant(record["root_request"]["requested_at"])).total_seconds() != 30:
+        raise RuntimeError("Direct policy lost the original 30-second cleanup budget.")
+    parent = await closed_history(client, record["parent_workflow_id"], record["parent_run_id"], "cancelled", seconds=20)
+    verify_policy(record, parent, policy, "abandon")
+    record["root_context"] = cancellation_context(parent, record, "parent")
+    parent_terminal = verify_policy_cleanup(parent, "parent", record["parent"], record["root_context"])
+
+    if policy == "abandon":
+        execution, child = await observe(client, record["child_workflow_instance_id"], record["child_workflow_run_id"])
+        if (execution.status != "waiting" or any(event["event_type"] == "ChildCancellationRequested" for event in parent["events"])
+                or any(event["event_type"].startswith("CooperativeCancellation") for event in child["events"])):
+            raise RuntimeError("ABANDON reached the child instead of leaving its original wait active.")
+        child = await finish_original_child(client, record)
+        if any(event["event_type"].startswith("CooperativeCancellation") for event in child["events"]):
+            raise RuntimeError("An abandoned child acquired a cancellation request.")
+    else:
+        requested = one(parent, "ChildCancellationRequested")["payload"]
+        if (requested.get("policy") != "try_cancel" or requested.get("request_outcome") != "accepted"
+                or requested.get("child_workflow_run_id") != record["child_workflow_run_id"]
+                or requested.get("root_request_id") != record["root_request"]["request_id"]
+                or any(event["event_type"] == "ChildCancellationResolved" for event in parent["events"])):
+            raise RuntimeError("TRY_CANCEL did not request its original child without awaiting a resolution.")
+        async with asyncio.timeout(7):
+            while True:
+                execution, child = await observe(client, record["child_workflow_instance_id"], record["child_workflow_run_id"])
+                kinds = {event["event_type"] for event in child["events"]}
+                if execution.status in CLOSED_STATUSES or "TimerFired" in kinds:
+                    raise RuntimeError("TRY_CANCEL parent did not leave the original child cleanup timer open.")
+                if {"TimerScheduled", "SideEffectRecorded"} <= kinds:
+                    break
+                await asyncio.sleep(.1)
+        child_context = cancellation_context(child, record, "child")
+        scheduled = one(child, "TimerScheduled")
+        if markers(child, "child", record["child"])[0]["context"] != child_context:
+            raise RuntimeError("The child did not enter its original cleanup context.")
+        child = await closed_history(client, record["child_workflow_instance_id"], record["child_workflow_run_id"], "cancelled", seconds=20)
+        child_terminal = verify_policy_cleanup(child, "child", record["child"], child_context)
+        fired = one(child, "TimerFired")
+        if (one(child, "TimerScheduled") != scheduled or fired["payload"].get("timer_id") != scheduled["payload"].get("timer_id")
+                or not instant(parent_terminal["timestamp"]) < instant(fired["timestamp"]) <= instant(child_terminal["timestamp"])):
+            raise RuntimeError("TRY_CANCEL waited for the child's cleanup or lost the original timer.")
+    _, final_parent = await observe(client, record["parent_workflow_id"], record["parent_run_id"])
+    if final_parent != parent:
+        raise RuntimeError("A late child outcome changed the closed parent history.")
+    return parent, child
+
+
+async def normal_parent_close(client, record, policy):
+    parent_handle = client.get_workflow_handle(record["parent_workflow_id"], run_id=record["parent_run_id"])
+    await parent_handle.signal("parent-finish")
+    parent = await closed_history(client, record["parent_workflow_id"], record["parent_run_id"], "completed")
+    verify_policy(record, parent, "abandon", policy)
+    parent_terminal = terminal(parent, "WorkflowCompleted")
+    received = one(parent, "SignalReceived")
+    applied_signal = one(parent, "SignalApplied")
+    output = serializer.decode_envelope(parent_terminal["payload"]["output"], codec="avro")
+    if (not same_result(output, {"parent_runtime": record["parent"], "closed_with_open_child": True})
+            or received["payload"].get("signal_name") != "parent-finish"
+            or not received["payload"].get("signal_id")
+            or applied_signal["payload"].get("signal_id") != received["payload"]["signal_id"]
+            or not received["sequence"] < applied_signal["sequence"] < parent_terminal["sequence"]
+            or any(event["event_type"] == "ParentClosePolicyFailed" for event in parent["events"])):
+        raise RuntimeError("Parent did not complete normally with the original child still open.")
+    if policy == "abandon":
+        execution, child = await observe(client, record["child_workflow_instance_id"], record["child_workflow_run_id"])
+        if execution.status != "waiting" or any(event["event_type"] == "ParentClosePolicyApplied" for event in parent["events"]):
+            raise RuntimeError("Normal ABANDON parent close changed the original child's wait.")
+        child = await finish_original_child(client, record)
+    else:
+        applied = one(parent, "ParentClosePolicyApplied")["payload"]
+        if applied.get("policy") != policy or applied.get("child_run_id") != record["child_workflow_run_id"]:
+            raise RuntimeError("Normal parent-close policy applied to a different child.")
+        status = "terminated" if policy == "terminate" else "cancelled"
+        child = await closed_history(client, record["child_workflow_instance_id"], record["child_workflow_run_id"], status)
+        if policy == "request_cancellation":
+            origin_event = one(parent, "ParentCloseCancellationRequested")
+            origin = origin_event["payload"]
+            root = origin["cancellation"]
+            context = one(child, "CooperativeCancellationRequested")["payload"]["cancellation"]
+            if (origin_event["sequence"] <= parent_terminal["sequence"]
+                    or not origin.get("parent_terminal_history_event_id")
+                    or origin.get("parent_terminal_event_type") != "WorkflowCompleted"
+                    or instant(root["requested_at"]) != instant(parent_terminal["timestamp"])
+                    or (instant(root["cleanup_deadline_at"]) - instant(root["requested_at"])).total_seconds() != 600
+                    or root.get("source") != "parent_close_policy" or root.get("root_workflow_run_id") != record["parent_run_id"]
+                    or context != applied.get("cancellation") or context.get("parent_request_id") != root.get("request_id")
+                    or any(context.get(key) != root.get(key) for key in ("root_request_id", "requester", "source", "cleanup_deadline_at"))):
+                raise RuntimeError("Cooperative parent close lost its completed-parent origin or child lineage.")
+            verify_policy_cleanup(child, "child", record["child"], context)
+        else:
+            terminal(child, "WorkflowTerminated" if policy == "terminate" else "WorkflowCancelled")
+            if any(event["event_type"].startswith("CooperativeCancellation") for event in child["events"]):
+                raise RuntimeError("A terminal parent-close policy unexpectedly started cooperative cleanup.")
+    _, final_parent = await observe(client, record["parent_workflow_id"], record["parent_run_id"])
+    if final_parent != parent:
+        raise RuntimeError("A child outcome changed the completed parent history.")
+    return parent, child
+
+
+async def child_lifecycle_policies(client):
+    async def verify_direction(parent, child, behavior):
+        record = await park_pair(client, parent, child, behavior)
+        close = behavior.startswith("close-")
+        policy = behavior.removeprefix("close-")
+        verifier = normal_parent_close if close else direct_child_policy
+        parent_history, child_history = await verifier(client, record, policy)
+        emit(scenario=f"child-policy-{behavior}", **record,
+             parent_events=parent_history["events"], child_events=child_history["events"])
+
+    for behavior in ("try_cancel", "abandon", "close-abandon", "close-request_cancel", "close-request_cancellation", "close-terminate"):
+        async with asyncio.TaskGroup() as group:
+            for parent, child in DIRECTIONS:
+                group.create_task(verify_direction(parent, child, behavior))
+
+
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("phase", choices=["matrix", "failure", "park", "release", "recovery", "cancellation_start",
         "cancellation_credentials", "cancellation_denied", "cancellation_request", "cancellation_park",
-        "cancellation_duplicate", "cancellation_verify"])
+        "cancellation_duplicate", "cancellation_verify", "child_lifecycle_policies"])
     args = parser.parse_args()
     token = (None if os.environ.get("DURABLE_WORKFLOW_CANCELLATION_MODE") == "anonymous" else
              required("DURABLE_WORKFLOW_AUTH_TOKEN"))
