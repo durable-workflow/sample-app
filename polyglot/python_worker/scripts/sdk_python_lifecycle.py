@@ -224,16 +224,25 @@ async def verify_terminal(client, queue, case):
             or chain.runs[0].run_id != handle.run_id):
         raise RuntimeError("The terminal operation changed the run identity or durable wait history.")
     if case == "deadline":
-        recorded_at = datetime.fromisoformat(terminal["timestamp"])
-        if (detailed.closed_reason != "run_timeout" or pending.run_timeout_seconds != timeout
-                or not pending.run_deadline_at or not pending.execution_deadline_at
-                or not (datetime.fromisoformat(pending.run_deadline_at) <= recorded_at
-                        < datetime.fromisoformat(pending.execution_deadline_at))):
-            raise RuntimeError("The typed deadline result did not match the recorded run deadline.")
+        verify_deadline(pending, detailed, terminal, timeout)
     elif terminal["payload"].get("reason") != reason or outcome != reason:
         raise RuntimeError("The terminal event or typed Python error lost the operation reason.")
     return {"run_id": handle.run_id, "status": status, "closed_reason": detailed.closed_reason,
             "typed_outcome": expected.__name__, "history": events}
+
+
+def verify_deadline(pending, detailed, terminal, timeout):
+    payload = terminal["payload"]
+    if (detailed.closed_reason != "timed_out" or payload.get("timeout_kind") != "run_timeout"
+            or pending.run_timeout_seconds != timeout or not pending.run_deadline_at
+            or not pending.execution_deadline_at or not payload.get("run_deadline_at")):
+        raise RuntimeError(f"The typed run timeout disagreed with its run description and event: {terminal!r}.")
+    run_deadline = datetime.fromisoformat(pending.run_deadline_at)
+    execution_deadline = datetime.fromisoformat(pending.execution_deadline_at)
+    recorded_at = datetime.fromisoformat(terminal["timestamp"])
+    if (datetime.fromisoformat(payload["run_deadline_at"]) != run_deadline
+            or not run_deadline <= recorded_at < execution_deadline):
+        raise RuntimeError(f"Timeout event at {recorded_at!s} missed the recorded deadline {run_deadline!s}.")
 
 
 async def qualify(ledger_path):
