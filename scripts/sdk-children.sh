@@ -148,6 +148,7 @@ done
 observer recovery
 export POLYGLOT_TIMER_COOPERATIVE=1
 "${compose[@]}" up -d --wait --no-build --force-recreate "${workers[@]}"
+observer child_lifecycle_policies
 for phase in cancellation_start cancellation_request cancellation_park; do
   if ! DURABLE_WORKFLOW_CHILD_RUNS="$(observer "$phase")"; then
     printf '%s\n' "$DURABLE_WORKFLOW_CHILD_RUNS" >&2
