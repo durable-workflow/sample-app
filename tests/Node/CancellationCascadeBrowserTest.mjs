@@ -57,18 +57,19 @@ test('fresh deadlines, substituted requesters and incomplete graphs cannot quali
     }
 });
 
-test('the retained input requires all five real directions and matching access mode', () => {
+test('the retained input requires all nine real directions and matching access mode', () => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cancellation-browser-input-'));
     try {
-        for (const direction of ['php-rust', 'python-rust', 'rust-php', 'rust-python', 'rust-rust']) {
+        for (const direction of ['php-php', 'php-python', 'php-rust',
+            'python-php', 'python-python', 'python-rust', 'rust-php', 'rust-python', 'rust-rust']) {
             const original = record();
             [original.parent, original.child] = direction.split('-');
             fs.writeFileSync(path.join(directory, `child-cancellation-worker-recovery-${direction}.json`), JSON.stringify(original));
         }
-        assert.equal(loadRecords(directory, 'legacy').length, 5);
+        assert.equal(loadRecords(directory, 'legacy').length, 9);
         assert.throws(() => loadRecords(directory, 'runtime'));
         assert.throws(() => loadRecords(directory, 'unknown'));
-        fs.unlinkSync(path.join(directory, 'child-cancellation-worker-recovery-rust-rust.json'));
+        fs.unlinkSync(path.join(directory, 'child-cancellation-worker-recovery-php-python.json'));
         assert.throws(() => loadRecords(directory, 'legacy'));
     } finally {
         fs.rmSync(directory, { recursive: true });

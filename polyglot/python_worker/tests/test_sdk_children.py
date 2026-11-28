@@ -143,17 +143,25 @@ class ChildRelationshipTest(unittest.TestCase):
 
     def test_parked_records_can_be_reported_in_the_next_phase(self):
         parked = [{**self.record, "parent": parent, "child": child, "scenario": "child-parked"}
-                  for parent, child in children.RUST_DIRECTIONS]
+                  for parent, child in children.DIRECTIONS]
         with patch.dict(children.os.environ, {"DURABLE_WORKFLOW_CHILD_RUNS":
                 "\n".join(json.dumps(record) for record in parked)}):
             pending = children.records()
-        self.assertEqual(len(pending), 5)
+        self.assertEqual(len(pending), 9)
         with patch("builtins.print") as output:
             for record in pending:
                 children.emit(scenario="child-signal-without-workers", **record)
-        self.assertEqual(output.call_count, 5)
+        self.assertEqual(output.call_count, 9)
         for call in output.call_args_list:
             self.assertEqual(json.loads(call.args[0])["scenario"], "child-signal-without-workers")
+
+    def test_cancellation_records_reject_a_batch_that_omits_php_and_python_pairs(self):
+        parked = [{**self.record, "parent": parent, "child": child}
+                  for parent, child in children.DIRECTIONS if "rust" in (parent, child)]
+        with patch.dict(children.os.environ, {"DURABLE_WORKFLOW_CHILD_RUNS":
+                "\n".join(json.dumps(record) for record in parked)}):
+            with self.assertRaisesRegex(RuntimeError, "Missing or repeated child workflow directions"):
+                children.records()
 
     def test_recovery_matches_each_runtimes_original_wait_and_signal(self):
         for runtime in children.RUNTIMES:
@@ -287,7 +295,7 @@ class ChildObservationTest(unittest.IsolatedAsyncioTestCase):
                     "parent_run_id": f"parent-run-{index}", "child_workflow_instance_id": f"child-{index}",
                     "child_workflow_run_id": f"child-run-{index}", "root_request": {
                         "requested_at": "2020-01-01T00:00:00Z", "cleanup_deadline_at": "2020-01-01T00:00:30Z"}}
-                   for index, (parent, child) in enumerate(children.RUST_DIRECTIONS)]
+                   for index, (parent, child) in enumerate(children.DIRECTIONS)]
         history = {"events": [{**event("WorkflowCancelled"), "timestamp": "2020-01-01T00:00:20Z"}]}
         observed = AsyncMock(return_value=(types.SimpleNamespace(status="cancelled"), history))
         with tempfile.TemporaryDirectory() as directory:
@@ -300,8 +308,8 @@ class ChildObservationTest(unittest.IsolatedAsyncioTestCase):
                     patch.object(children, "emit"), \
                     patch.dict(children.os.environ, {"CHILD_PROOF_DIR": directory}):
                 await children.cancellation_verify(object())
-        self.assertEqual(observed.await_count, 10)
-        self.assertEqual(verified.call_count, 5)
+        self.assertEqual(observed.await_count, 18)
+        self.assertEqual(verified.call_count, 9)
         self.assertEqual([call.args[1] for call in observed.await_args_list],
                          [identity for row in pending for identity in (row["parent_workflow_id"], row["child_workflow_instance_id"])])
 
