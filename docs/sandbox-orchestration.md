@@ -4,9 +4,9 @@ This application is a small integration example for the reusable
 [`durable-workflow/ai`](https://github.com/durable-workflow/ai) package. The
 package owns provider contracts, handles, typed calls/results, lifecycle
 activities, recovery, leases, cleanup, E2B HTTP integration, and Laravel
-registration. Composer resolves the package's `main` source contract, while
-`composer.lock` retains the exact public commit selected for this reproducible
-Sample App build. The Sample App keeps only:
+registration. Composer resolves the package from its public release-candidate
+channel. `composer.lock` records the exact version and commit of the Sample App
+build. The example consists of the following files.
 
 - `app/Console/Commands/Sandbox.php`, which starts the package workflow with a
   short tool-call demonstration;
@@ -51,15 +51,14 @@ than becoming silent no-ops.
 ## Delivery boundary
 
 Every dispatch carries an `operation_id` stable across activity retries and
-workflow replay. Both built-in providers currently declare at-least-once tool
-effects because neither public provider boundary guarantees atomic effect
-deduplication. An uncertain retry after execution but before acknowledgement can
-therefore repeat a mutating tool effect.
+workflow replay. The local and E2B providers shown here declare at-least-once
+tool effects. A retry after execution but before acknowledgement can repeat an
+effect when the provider cannot atomically deduplicate it.
 
 See the package's
-[delivery and recovery contract](https://github.com/durable-workflow/ai/blob/e2fee66bb83d01b9df54f436a753e524895130f3/docs/delivery-and-recovery.md)
+[delivery and recovery contract](https://github.com/durable-workflow/ai/blob/6e2aa98df7eeb1c5cdc8dae33a03a62a956abbda/docs/delivery-and-recovery.md)
 and
-[provider-author guide](https://github.com/durable-workflow/ai/blob/e2fee66bb83d01b9df54f436a753e524895130f3/docs/provider-author-guide.md)
+[provider-author guide](https://github.com/durable-workflow/ai/blob/6e2aa98df7eeb1c5cdc8dae33a03a62a956abbda/docs/provider-author-guide.md)
 for the supported-channel contract and third-party adapter requirements. Use
 the package ref recorded in `composer.lock` when reproducing this exact build.
 Composer updates synchronize these immutable link targets from that lock entry.
