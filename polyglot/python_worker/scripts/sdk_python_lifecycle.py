@@ -96,7 +96,8 @@ async def worker_process(client, queue, worker_id, ledger):
 def one(events, kind):
     matches = [event for event in events if event["event_type"] == kind]
     if len(matches) != 1:
-        raise RuntimeError(f"Expected one {kind}, observed {len(matches)}.")
+        kinds = [event["event_type"] for event in events]
+        raise RuntimeError(f"Expected one {kind}, observed {len(matches)} in {kinds!r}.")
     return matches[0]
 
 
@@ -124,9 +125,27 @@ async def record_advance(handle, generation, before, worker_offline):
     events = [event async for event in handle.iter_history()]
     received = one(events, "SignalReceived")
     if (events[:len(before)] != before or received["payload"].get("signal_name") != ADVANCE
-            or not received["payload"].get("signal_id") or any(event["event_type"] == "SignalApplied" for event in events)):
+            or not received["payload"].get("signal_id")
+            or any(event["event_type"] in {"SignalApplied", "ConditionWaitSatisfied"} for event in events)):
         raise RuntimeError("The signal did not remain queued on the original run while its worker was absent.")
     return received["payload"]["signal_id"]
+
+
+def verify_signal_resolution(events, offline_signal_id):
+    opened = one(events, "ConditionWaitOpened")["payload"]
+    received = one(events, "SignalReceived")
+    resolved = one(events, "ConditionWaitSatisfied")
+    signal_id = received["payload"].get("signal_id")
+    if (not signal_id or offline_signal_id not in (None, signal_id)
+            or received["payload"].get("signal_name") != ADVANCE
+            or resolved["payload"].get("workflow_signal_id") != signal_id
+            or resolved["payload"].get("signal_name") != ADVANCE
+            or opened.get("condition_key") != ADVANCE or not opened.get("condition_wait_id")
+            or resolved["payload"].get("condition_wait_id") != opened["condition_wait_id"]
+            or resolved["payload"].get("sequence") != opened.get("sequence")
+            or received["sequence"] >= resolved["sequence"]):
+        raise RuntimeError("The acknowledged signal did not resolve the original condition wait.")
+    return resolved
 
 
 async def verify_chain(client, workflow_id, handles, snapshots, signal_ids, ledger, result):
@@ -154,10 +173,8 @@ async def verify_chain(client, workflow_id, handles, snapshots, signal_ids, ledg
             raise RuntimeError("Predecessor history does not identify its successor.")
         decision = one(events, "SideEffectRecorded")
         activity_completed = one(events, "ActivityCompleted")
-        applied = one(events, "SignalApplied")
-        recorded_signal = one(events, "SignalReceived")["payload"]["signal_id"]
-        if (applied["payload"].get("signal_id") != recorded_signal or signal_id not in (None, recorded_signal)
-                or not decision["sequence"] < activity_completed["sequence"] < applied["sequence"] < closed["sequence"]):
+        resolved = verify_signal_resolution(events, signal_id)
+        if not decision["sequence"] < activity_completed["sequence"] < resolved["sequence"] < closed["sequence"]:
             raise RuntimeError("The original decision, activity or signal was lost during replay.")
 
         generation = index + 1
