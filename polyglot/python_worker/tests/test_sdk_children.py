@@ -100,6 +100,16 @@ class CancellationIdentityTest(unittest.TestCase):
             histories.append(history)
         return *histories, record
 
+    def test_policy_cleanup_requires_terminal_commit_under_original_budget(self):
+        parent, _, record = self.cancelled_histories()
+        context = record["root_context"]
+        children.verify_policy_cleanup(parent, "parent", "python", context)
+        child = copy.deepcopy(parent)
+        terminal = next(event for event in child["events"] if event["event_type"] == "WorkflowCancelled")
+        terminal["timestamp"] = context["cleanup_deadline_at"]
+        with self.assertRaisesRegex(RuntimeError, "under its deadline"):
+            children.verify_policy_cleanup(child, "parent", "python", context)
+
     def test_durable_timestamps_allow_late_observation_but_refuse_late_or_missing_completion(self):
         parent, child, record = self.cancelled_histories()
         children.verify_cancelled(parent, child, record)
@@ -137,6 +147,17 @@ class ChildRelationshipTest(unittest.TestCase):
 
     def verify(self, parent=None, child=None, result=None):
         children.verify_pair(parent or self.parent, child or self.child, self.record, result or self.result)
+
+    def test_child_policy_verifies_recorded_schedule_and_original_relationship(self):
+        parent = copy.deepcopy(self.parent)
+        scheduled = children.one(parent, "ChildWorkflowScheduled")["payload"]
+        scheduled.update(cancellation_policy="try_cancel", parent_close_policy="abandon")
+        children.verify_policy(self.record, parent, "try_cancel", "abandon")
+        for field in ("cancellation_policy", "parent_close_policy"):
+            different = copy.deepcopy(parent)
+            children.one(different, "ChildWorkflowScheduled")["payload"][field] = "terminate"
+            with self.subTest(field=field), self.assertRaisesRegex(RuntimeError, "differs from the original schedule"):
+                children.verify_policy(self.record, different, "try_cancel", "abandon")
 
     def test_original_relationship_and_results_pass(self):
         self.verify()

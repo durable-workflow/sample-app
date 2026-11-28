@@ -5,7 +5,7 @@ use durable_workflow::{
     Result, SelectionKey, Value, Worker, WorkflowContext,
 };
 
-async fn cleanup(context: &WorkflowContext, role: &str, hold: bool) -> Result<()> {
+async fn cleanup(context: &WorkflowContext, role: &str) -> Result<()> {
     let cancellation = context.cancellation_context()?.ok_or_else(|| {
         Error::Codec("Child cancellation lacks its committed workflow context.".into())
     })?;
@@ -13,13 +13,9 @@ async fn cleanup(context: &WorkflowContext, role: &str, hold: bool) -> Result<()
     let entry = json!({"role": role, "stage": "entry", "runtime": "rust",
         "context": cancellation.to_value(), "remaining": cancellation.remaining()?.as_secs_f64()});
     let _: Value = context.side_effect(|| entry)?;
-    if hold {
-        context.wait_signal("child-finish").await?;
-    } else {
-        context
-            .sleep(Duration::from_secs(if role == "child" { 10 } else { 1 }))
-            .await?;
-    }
+    context
+        .sleep(Duration::from_secs(if role == "child" { 10 } else { 1 }))
+        .await?;
     let finished = json!({"role": role, "stage": "finished", "runtime": "rust",
         "context": cancellation.to_value(), "remaining": cancellation.remaining()?.as_secs_f64()});
     let _: Value = context.side_effect(|| finished)?;
@@ -42,7 +38,7 @@ pub fn register(worker: &mut Worker, common_queue: Option<String>) {
                 "wait" | "cancel" | "try_cancel" | "abandon" => {
                     match context.wait_signal("child-finish").await {
                         Err(Error::CooperativeCancellationRequested(_)) => {
-                            cleanup(&context, "child", behavior == "try_cancel").await?;
+                            cleanup(&context, "child").await?;
                             return Ok(json!({"cleanup": "finished"}));
                         }
                         outcome => {
@@ -104,7 +100,7 @@ pub fn register(worker: &mut Worker, common_queue: Option<String>) {
                                                   json!([value, behavior])).await {
                     Ok(child) => Ok(json!({"parent_runtime": "rust", "child_result": child.result})),
                     Err(Error::CooperativeCancellationRequested(_)) => {
-                        cleanup(&context, "parent", false).await?;
+                        cleanup(&context, "parent").await?;
                         Ok(json!({"cleanup": "finished"}))
                     }
                     Err(Error::ChildWorkflowFailed(failure)) => Ok(json!({"parent_runtime": "rust", "child_failure": {

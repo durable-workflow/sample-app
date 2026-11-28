@@ -11,23 +11,19 @@ use DurableWorkflow\Worker\CancellationPolicy;
 use DurableWorkflow\Worker\ParentClosePolicy;
 use DurableWorkflow\Worker\WorkflowContext;
 
-function phpChildCleanup(WorkflowContext $context, WorkflowCancelled $cancelled, string $role, bool $hold = false): void
+function phpChildCleanup(WorkflowContext $context, WorkflowCancelled $cancelled, string $role): void
 {
     $cancellation = $context->cancellationContext();
     if ($cancellation === null || $cancellation !== $cancelled->context) {
         throw new LogicException('Child cancellation lacks its committed workflow context.');
     }
-    $context->cancellationShield(function () use ($context, $cancellation, $role, $hold): void {
+    $context->cancellationShield(function () use ($context, $cancellation, $role): void {
         $entry = [
             'role' => $role, 'stage' => 'entry', 'runtime' => 'php',
             'context' => $cancellation->toArray(), 'remaining' => $cancellation->remaining(),
         ];
         $context->sideEffect(static fn (): array => $entry);
-        if ($hold) {
-            $context->waitCondition(static fn (): bool => $context->signals('child-finish') !== [], 'child-cleanup-finish');
-        } else {
-            $context->sleep($role === 'child' ? 10 : 1);
-        }
+        $context->sleep($role === 'child' ? 10 : 1);
         $finished = [
             'role' => $role, 'stage' => 'finished', 'runtime' => 'php',
             'context' => $cancellation->toArray(), 'remaining' => $cancellation->remaining(),
@@ -97,7 +93,7 @@ final class PhpChildWorkflow
             try {
                 $context->waitCondition(static fn (): bool => $context->signals('child-finish') !== [], 'child-finish');
             } catch (WorkflowCancelled $cancelled) {
-                phpChildCleanup($context, $cancelled, 'child', $behavior === 'try_cancel');
+                phpChildCleanup($context, $cancelled, 'child');
             }
         } elseif ($behavior !== 'complete') {
             throw new InvalidArgumentException('Unknown child behavior.');

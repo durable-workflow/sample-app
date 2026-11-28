@@ -689,21 +689,22 @@ async def direct_child_policy(client, record, policy):
         async with asyncio.timeout(7):
             while True:
                 execution, child = await observe(client, record["child_workflow_instance_id"], record["child_workflow_run_id"])
-                if execution.status in CLOSED_STATUSES:
-                    raise RuntimeError("TRY_CANCEL child closed before its cleanup gate was released.")
-                opened = [event for event in child["events"] if event["event_type"] in {"SignalWaitOpened", "ConditionWaitOpened"}]
-                if len(opened) == 2 and any(event["event_type"] == "SideEffectRecorded" for event in child["events"]):
+                kinds = {event["event_type"] for event in child["events"]}
+                if execution.status in CLOSED_STATUSES or "TimerFired" in kinds:
+                    raise RuntimeError("TRY_CANCEL parent did not leave the original child cleanup timer open.")
+                if {"TimerScheduled", "SideEffectRecorded"} <= kinds:
                     break
                 await asyncio.sleep(.1)
         child_context = cancellation_context(child, record, "child")
+        scheduled = one(child, "TimerScheduled")
         if markers(child, "child", record["child"])[0]["context"] != child_context:
-            raise RuntimeError("The held child did not enter its original cleanup context.")
-        child_handle = client.get_workflow_handle(record["child_workflow_instance_id"], run_id=record["child_workflow_run_id"])
-        await child_handle.signal("child-finish")
+            raise RuntimeError("The child did not enter its original cleanup context.")
         child = await closed_history(client, record["child_workflow_instance_id"], record["child_workflow_run_id"], "cancelled", seconds=20)
         child_terminal = verify_policy_cleanup(child, "child", record["child"], child_context)
-        if instant(parent_terminal["timestamp"]) >= instant(child_terminal["timestamp"]):
-            raise RuntimeError("TRY_CANCEL waited for the child's cleanup to finish.")
+        fired = one(child, "TimerFired")
+        if (one(child, "TimerScheduled") != scheduled or fired["payload"].get("timer_id") != scheduled["payload"].get("timer_id")
+                or not instant(parent_terminal["timestamp"]) < instant(fired["timestamp"]) <= instant(child_terminal["timestamp"])):
+            raise RuntimeError("TRY_CANCEL waited for the child's cleanup or lost the original timer.")
     _, final_parent = await observe(client, record["parent_workflow_id"], record["parent_run_id"])
     if final_parent != parent:
         raise RuntimeError("A late child outcome changed the closed parent history.")

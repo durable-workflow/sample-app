@@ -6,7 +6,7 @@ from durable_workflow import CancellationPolicy, ParentClosePolicy, workflow
 from durable_workflow.errors import ChildWorkflowFailed, WorkflowCancelled
 
 
-def cleanup(context, cancelled, role, release=None):
+def cleanup(context, cancelled, role):
     cancellation = context.cancellation_context
     if cancellation is None or cancellation is not cancelled.context:
         raise RuntimeError("Child cancellation lacks its committed workflow context.")
@@ -14,10 +14,7 @@ def cleanup(context, cancelled, role, release=None):
         entry = {"role": role, "stage": "entry", "runtime": "python",
                  "context": cancellation.to_dict(), "remaining": cancellation.remaining()}
         yield context.side_effect(lambda: entry)
-        if release is None:
-            yield context.start_timer(10 if role == "child" else 1)
-        else:
-            yield context.wait_condition(release, key="child-cleanup-finish")
+        yield context.start_timer(10 if role == "child" else 1)
         finished = {"role": role, "stage": "finished", "runtime": "python",
                     "context": cancellation.to_dict(), "remaining": cancellation.remaining()}
         yield context.side_effect(lambda: finished)
@@ -75,8 +72,7 @@ class PythonChildWorkflow:
             try:
                 yield context.wait_condition(lambda: self.finished, key="child-finish")
             except WorkflowCancelled as cancelled:
-                release = (lambda: self.finished) if behavior == "try_cancel" else None
-                yield from cleanup(context, cancelled, "child", release)
+                yield from cleanup(context, cancelled, "child")
         elif behavior != "complete":
             raise ValueError("Unknown child behavior.")
         return {"value": value, "runtime": "python"}

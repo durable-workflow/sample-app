@@ -5,6 +5,7 @@ if [[ "${1:-}" == --help ]]; then
   printf '%s\n' 'Usage: scripts/sdk-children.sh' \
     'Runs all nine PHP/Python/Rust child directions for completion, typed failure and cold recovery.' \
     'Runs cooperative cancellation in all nine PHP/Python/Rust child directions.' \
+    'Checks direct TRY_CANCEL and ABANDON and each normal parent-close policy.' \
     'Requires original cooperative requester attribution despite forged metadata, duplicates and cold cleanup recovery.' \
     'Also executes all three cancellation clients with operator credentials, rejecting worker and missing credentials.' \
     'Checks actual published Waterline browser cascades for every cancellation direction and access mode.' \
