@@ -48,13 +48,8 @@ function phpChildResult(WorkflowContext $context, string $runtime, string $value
             $policy = ParentClosePolicy::from(substr($behavior, 6));
             $childBehavior = $policy === ParentClosePolicy::RequestCancellation ? 'cancel' : 'wait';
             $options['parent_close_policy'] = $policy;
-            $selection = $context->select([
-                'child' => $context->deferChildWorkflow($type, [$value, $childBehavior], $options),
-                'close' => $context->deferCondition(static fn (): bool => $context->signals('parent-finish') !== [], 'parent-finish'),
-            ]);
-            if ($selection->key !== 'close' || !$selection->succeeded()) {
-                throw new LogicException('The original parent-close signal must win the selection.');
-            }
+            $context->startChildWorkflow($type, [$value, $childBehavior], $options);
+            $context->waitCondition(static fn (): bool => $context->signals('parent-finish') !== [], 'parent-finish');
 
             return ['parent_runtime' => 'php', 'closed_with_open_child' => true];
         }

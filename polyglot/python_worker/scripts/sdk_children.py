@@ -228,7 +228,8 @@ async def park_pair(client, parent, child, behavior):
                 record.update(wait_identity(child_history, child))
                 return record
         await asyncio.sleep(.25)
-    raise RuntimeError(f"Child did not reach its signal wait: {record!r}")
+    parent_kinds = [event["event_type"] for event in history["events"]]
+    raise RuntimeError(f"Child did not reach its signal wait: {record!r}; parent was {parent_execution.status} with {parent_kinds!r}.")
 
 
 async def release(client):
@@ -717,8 +718,14 @@ async def normal_parent_close(client, record, policy):
     parent = await closed_history(client, record["parent_workflow_id"], record["parent_run_id"], "completed")
     verify_policy(record, parent, "abandon", policy)
     parent_terminal = terminal(parent, "WorkflowCompleted")
+    received = one(parent, "SignalReceived")
+    applied_signal = one(parent, "SignalApplied")
     output = serializer.decode_envelope(parent_terminal["payload"]["output"], codec="avro")
     if (not same_result(output, {"parent_runtime": record["parent"], "closed_with_open_child": True})
+            or received["payload"].get("signal_name") != "parent-finish"
+            or not received["payload"].get("signal_id")
+            or applied_signal["payload"].get("signal_id") != received["payload"]["signal_id"]
+            or not received["sequence"] < applied_signal["sequence"] < parent_terminal["sequence"]
             or any(event["event_type"] == "ParentClosePolicyFailed" for event in parent["events"])):
         raise RuntimeError("Parent did not complete normally with the original child still open.")
     if policy == "abandon":
