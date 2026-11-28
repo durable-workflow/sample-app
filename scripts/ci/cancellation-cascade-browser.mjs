@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const DIRECTIONS = ['php-rust', 'python-rust', 'rust-php', 'rust-python', 'rust-rust'];
+const RUNTIMES = ['php', 'python', 'rust'];
+const DIRECTIONS = RUNTIMES.flatMap(parent => RUNTIMES.map(child => `${parent}-${child}`));
 const ACTORS = {
     legacy: { id: 'legacy-token', label: 'Admin', type: 'auth:token' },
     runtime: { id: 'fixture-cancellation-operator', label: 'Operator', type: 'auth:runtime-token' },

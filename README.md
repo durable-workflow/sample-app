@@ -125,9 +125,9 @@ Both processes use the application database for reply records, so run
 ### Published child cancellation experiment
 
 The full child experiment runs PHP, Python and Rust workers and cancellation
-clients against the published tuple. It covers nine child completion directions,
-five directions involving Rust for failure and recovery, and cooperative
-cancellation through legacy and operator access. (Native Server 3.x refuses the
+clients against the published tuple. It covers all nine parent/child directions for
+completion, failure, cold recovery and cooperative cancellation through legacy
+and operator access. (Native Server 3.x refuses the
 auth-disabled driver in release images, so the PHP-era anonymous batch is not
 run.) Waterline connects
 to that real Server and renders each original parent/child cancellation cascade.

@@ -15,7 +15,6 @@ from principal_gateway import BODY_FIELDS, HEADERS
 
 RUNTIMES = ("php", "python", "rust")
 DIRECTIONS = tuple((parent, child) for parent in RUNTIMES for child in RUNTIMES)
-RUST_DIRECTIONS = tuple(direction for direction in DIRECTIONS if "rust" in direction)
 PARENT_EVENTS = {"WorkflowStarted", "ChildWorkflowScheduled", "ChildRunStarted",
                  "ChildRunCompleted", "ChildRunFailed", "ChildRunCancelled", "ChildRunTerminated",
                  "WorkflowCompleted", "WorkflowFailed", "WorkflowCancelled", "WorkflowTerminated"}
@@ -38,10 +37,10 @@ def emit(**record):
         path.write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
 
 
-def records(directions=RUST_DIRECTIONS):
+def records():
     pending = [json.loads(line) for line in required("DURABLE_WORKFLOW_CHILD_RUNS").splitlines()]
-    if (len(pending) != len(directions)
-            or {(record["parent"], record["child"]) for record in pending} != set(directions)):
+    if (len(pending) != len(DIRECTIONS)
+            or {(record["parent"], record["child"]) for record in pending} != set(DIRECTIONS)):
         raise RuntimeError("Missing or repeated child workflow directions.")
     for record in pending:
         record.pop("scenario", None)
@@ -205,8 +204,7 @@ async def failure(client):
 
 
 async def park(client, behavior="wait"):
-    directions = RUST_DIRECTIONS if behavior == "cancel" else DIRECTIONS
-    for parent, child in directions:
+    for parent, child in DIRECTIONS:
         _, record = await start(client, parent, child, behavior)
         deadline = asyncio.get_running_loop().time() + 90
         while asyncio.get_running_loop().time() < deadline:
@@ -229,7 +227,7 @@ async def park(client, behavior="wait"):
 
 
 async def release(client):
-    for record in records(DIRECTIONS):
+    for record in records():
         handle = client.get_workflow_handle(record["child_workflow_instance_id"], run_id=record["child_workflow_run_id"])
         await handle.signal("child-finish")
         _, parent_history = await observe(client, record["parent_workflow_id"], record["parent_run_id"])
@@ -245,7 +243,7 @@ async def release(client):
 
 
 async def recovery(client):
-    for record in records(DIRECTIONS):
+    for record in records():
         handle = client.get_workflow_handle(record["parent_workflow_id"], run_id=record["parent_run_id"])
         await verify(client, handle, record, recovered=True)
 
@@ -393,7 +391,7 @@ async def cancellation_request(client):
 
 
 async def cancellation_park(client):
-    for record in records():
+    async def parked(record):
         while datetime.now(timezone.utc) < instant(record["root_request"]["cleanup_deadline_at"]):
             _, parent = await observe(client, record["parent_workflow_id"], record["parent_run_id"])
             _, child = await observe(client, record["child_workflow_instance_id"], record["child_workflow_run_id"])
@@ -411,12 +409,18 @@ async def cancellation_park(client):
                 if len(entry) != 1 or entry[0]["context"] != context or delivery["payload"]["cancellation"] != context:
                     raise RuntimeError("Child cleanup did not use its committed cancellation delivery.")
                 record.update(child_delivery=delivery, child_cleanup_entry=entry[0], child_cleanup_timer=one(child, "TimerScheduled"))
-                emit(scenario="child-cleanup-before-worker-loss", **record)
-                break
+                return record
             await asyncio.sleep(.1)
-        else:
-            raise RuntimeError("Child cleanup did not start within its original cancellation deadline.")
+        raise RuntimeError("Child cleanup did not start within its original cancellation deadline.")
 
+
+    # Every child must reach its original cleanup timer before any worker is killed.
+    # Check the nine children concurrently so an earlier direction cannot spend
+    # another direction's cleanup time while waiting for its first observation.
+    async with asyncio.TaskGroup() as group:
+        tasks = [group.create_task(parked(record)) for record in records()]
+    for task in tasks:
+        emit(scenario="child-cleanup-before-worker-loss", **task.result())
 
 async def cancellation_duplicate(client):
     pending = records()

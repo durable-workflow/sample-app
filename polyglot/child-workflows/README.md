@@ -22,7 +22,7 @@ Each pair keeps its original parent, child, and relationship identities with
 one schedule, start, and completion. Results and failures must match the
 persisted parent and child histories.
 
-The five directions involving Rust also use cooperative cancellation with
+All nine directions also use cooperative cancellation with
 `WAIT_CANCELLATION_COMPLETED` and `RequestCancellation`. Each request gets one
 30-second cleanup budget. The child records its cancellation context and starts
 a shielded cleanup timer. All workers are killed during that timer. Duplicate
@@ -49,7 +49,7 @@ Propagation, delivery and cleanup are internal events with explicit null audit
 principals. They preserve the requester in the context. Worker inspection proves
 SIGKILL exit 137 without OOM and distinct replacement containers.
 
-The command repeats the five cancellation directions with a named runtime-token
+The command repeats all nine cancellation directions with a named runtime-token
 operator. (The PHP 2.x Server also ran an auth-disabled anonymous batch; native
 Server 3.x refuses `DW_AUTH_DRIVER=none` in release images, so that batch is no
 longer run.) All three published SDKs
@@ -66,9 +66,9 @@ cancellation POST. Actual gateway receipts and unchanged durable histories
 are required for both refusals.
 
 The same command inspects the published Waterline image through a connected
-Chromium browser after each cancellation batch has converged. Each of the five
+Chromium browser after each cancellation batch has converged. Each of the nine
 directions has a parent desktop, parent mobile and child desktop view in all
-two access modes, for 30 views. Actual selected-run HTTP responses and rendered
+two access modes, for 54 views. Actual selected-run HTTP responses and rendered
 pages must agree with the original Server/SDK evidence on the root request,
 requester, deadline, delivery, recovery and completed cleanup. Both original
 runs must show Cancelled under the original root budget. The browser checks
@@ -159,8 +159,7 @@ Record the actual Server, Waterline, CLI, PHP, Python, and Rust versions from
 the playground output and installed package/lockfiles with the run's UTC time
 and nine results on the owning GitHub issue. The manual client checks
 successful child completion. The automated command above adds typed failure
-and cold recovery for all nine pairs, plus cooperative cancellation in the
-five directions involving Rust. Saga compensation has a separate experiment.
+and cold recovery, and cooperative cancellation for all nine pairs. Saga compensation has a separate experiment.
 
 Stop the workers, then remove only this local stack and its volumes:
 
