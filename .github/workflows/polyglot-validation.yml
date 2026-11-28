@@ -36,6 +36,17 @@ jobs:
         run: python3 -m unittest discover -s polyglot/python_worker/tests -v
       - name: Run the documented service-mode example
         run: scripts/polyglot.sh
+      - name: Verify the installed Python workflow lifecycle
+        shell: bash
+        run: scripts/polyglot.sh python-lifecycle | tee "$RUNNER_TEMP/python-lifecycle.jsonl"
+      - name: Retain original Python run histories and activity receipts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-lifecycle-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/python-lifecycle.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Run the full runtime matrix with published SDK defaults
         if: github.event_name == 'workflow_dispatch' && inputs.full_runtime_matrix
         env:

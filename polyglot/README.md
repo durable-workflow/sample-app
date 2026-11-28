@@ -93,6 +93,28 @@ Avro values, failures, replay, signals, queries, CLI control, and Waterline
 rendering. It is a development diagnostic; the concise `scripts/polyglot.sh`
 journey is the supported first-run path.
 
+## Python workflow lifecycle
+
+From the repository root, start the service-mode example and run the lifecycle
+check in its published Server and Python SDK stack. The last command removes
+the example stack when you finish.
+
+```sh
+scripts/polyglot.sh
+scripts/polyglot.sh python-lifecycle
+scripts/polyglot.sh down
+```
+
+The check follows one workflow ID through three runs and two cold Python worker
+replacements. Each killed worker had finished a durable activity and reached
+a condition wait. A signal accepted during each absence resumes the original
+run. The successor histories link to their predecessors and retain the original
+decisions, activity receipts and signal identities. A local downstream ledger
+records one activity delivery and one effect per generation. The Python client
+also checks the original open-run identity returned by `use-existing` and the
+typed refusal for duplicate starts after the workflow closes. The command
+emits the run histories and ledger receipts as JSON.
+
 ## Managed worker presence
 
 From the repository root with Docker Compose available, run:

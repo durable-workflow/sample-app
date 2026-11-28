@@ -9,7 +9,7 @@ if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>
   exit 1
 fi
 
-printf '%s\n' '==> PolyglotWorkflow: resolving current installable artifacts'
+printf '%s\n' '==> PolyglotWorkflow: resolving current installable artifacts' >&2
 artifact_assignments="$("$repo_root/scripts/resolve-current-artifacts.sh")"
 while IFS= read -r assignment; do
   [[ -n "$assignment" ]] || continue
@@ -28,6 +28,11 @@ compose=(docker compose --project-directory "$repo_root/polyglot" -f "$compose_f
 
 case "${1:-}" in
   '') ;;
+  python-lifecycle)
+    "${compose[@]}" run --rm --no-deps -T -e DURABLE_SERVER_IMAGE python-activity-worker \
+      python /app/scripts/sdk_python_lifecycle.py
+    exit 0
+    ;;
   logs)
     "${compose[@]}" logs --no-color --timestamps
     exit 0
@@ -38,7 +43,7 @@ case "${1:-}" in
     exit 0
     ;;
   *)
-    printf 'Usage: %s [logs|down]\n' "${0##*/}" >&2
+    printf 'Usage: %s [python-lifecycle|logs|down]\n' "${0##*/}" >&2
     exit 2
     ;;
 esac
