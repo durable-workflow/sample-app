@@ -194,7 +194,7 @@ pub async fn validator_refusal(client: Client) -> Result<()> {
             1,
             0,
             vec!["workflow_updates".into()],
-            json!({"polyglot.rust.updates": {"updates": ["echo"], "update_validators": ["echo"]}}),
+            json!({"polyglot.rust.updates": {"updates": ["echo"], "update_validators": [""]}}),
         )
         .await;
     match result {
@@ -208,7 +208,7 @@ pub async fn validator_refusal(client: Client) -> Result<()> {
             Ok(())
         }
         other => Err(Error::Codec(format!(
-            "expected unsupported-validator refusal, got {other:?}"
+            "expected malformed validator declaration to be refused, got {other:?}"
         ))),
     }
 }

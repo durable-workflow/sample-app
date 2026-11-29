@@ -76,10 +76,12 @@ apply the current request after recovering earlier applied updates. Server
 records the new application when it commits the handler's completion. These
 authoring surfaces share the same durable outcome.
 
-Rust does not support synchronous pre-accept update validators. The installed
-crate must return `UnsupportedUpdateValidators` for a contract claiming one.
-This check does not claim validator execution, process loss during an external
-side effect, or coverage of every update ordering/race condition.
+The installed Rust crate must return `UnsupportedUpdateValidators` for a
+registration contract with an empty validator name. Rust SDK 4.25.0 and later
+support authored pre-accept update validators on compatible Server versions.
+The registration check covers malformed declarations. Authored validator
+execution, process loss during an external side effect, and other update
+ordering races require their own checks.
 
 The command prints the exact tuple, Server digest, UTC interval, SDK results,
 run/update identities and relevant durable events. Report the scenario outcomes
