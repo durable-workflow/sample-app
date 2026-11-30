@@ -23,8 +23,10 @@ the original input and the handler returns its recorded result. A second input
 must return the SDK's typed pre-acceptance rejection for the original run. Its
 history must contain one `UpdateRejected` audit event and no acceptance,
 application or completion for that request. Worker logs confirm the approval
-and detect an invalid input entering the handler. The ordinary update,
-replacement and cleanup cases also run on this tuple.
+and detect an invalid input entering the handler. The validated update
+requires a live worker before acceptance. The existing unvalidated echo
+still exercises acceptance with workers offline, replacement and duplicate
+recovery on the same tuple.
 
 The checked-in tuple pins published Server, PHP/Python SDK packages and Rust
 crate versions. The command builds the existing workers, starts an isolated

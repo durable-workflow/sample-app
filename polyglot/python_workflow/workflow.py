@@ -101,8 +101,6 @@ class PythonUpdatesWorkflow:
 
     @workflow.update("echo")
     def echo(self, request):
-        if os.environ.get("POLYGLOT_UPDATE_VALIDATORS") == "1" and request["value"] == "goodbye":
-            print("Rejected update reached echo handler", file=sys.stderr, flush=True)
         return {"handler_runtime": "python", "request": request}
 
     @workflow.update("increment")
@@ -130,7 +128,13 @@ def updates_workflow():
 
     @workflow.defn(name="polyglot.python.updates")
     class ValidatedUpdatesWorkflow(PythonUpdatesWorkflow):
-        @workflow.update_validator("echo")
+        @workflow.update("validated-echo")
+        def validated_echo(self, request):
+            if request["value"] == "goodbye":
+                print("Rejected update reached echo handler", file=sys.stderr, flush=True)
+            return self.echo(request)
+
+        @workflow.update_validator("validated-echo")
         def validate_echo(self, request):
             if request["value"] != "hello":
                 raise ValueError("The Python echo validator requires hello.")

@@ -111,7 +111,8 @@ class ValidatorObservationTest(unittest.TestCase):
         arguments = [{**updates.request("python", self.request_id), "value": "goodbye"}]
         self.event = {
             "event_type": "UpdateRejected",
-            "payload": {"update_id": "rejected", "update_name": "echo", "arguments": serializer.envelope(arguments)},
+            "payload": {"update_id": "rejected", "update_name": "validated-echo",
+                        "arguments": serializer.envelope(arguments)},
         }
         self.receipt = {
             "caller": "python", "request_id": self.request_id, "workflow_id": "workflow", "run_id": "run",
@@ -146,7 +147,7 @@ class ClientResultTest(unittest.IsolatedAsyncioTestCase):
             side_effect=UpdateRejected(body["message"], body=body),
         ))
         with patch.object(updates, "emit") as emit:
-            await updates.call(client, "workflow", "request", "echo", "reject")
+            await updates.call(client, "workflow", "request", "validated-echo", "reject")
         self.assertEqual(emit.call_args.kwargs, {**body, "caller": "python", "request_id": "request"})
         self.assertEqual(client.update_workflow.call_args.kwargs["args"][0]["value"], "goodbye")
 

@@ -66,7 +66,7 @@ observer() {
     -e DURABLE_WORKFLOW_UPDATE_ID -e DURABLE_WORKFLOW_UPDATE_RUNS \
     -e DURABLE_WORKFLOW_UPDATE_RESULTS -e DURABLE_WORKFLOW_UPDATE_QUEUED \
     -e DURABLE_WORKFLOW_STATE_RESULTS -e DURABLE_WORKFLOW_STATE_QUEUED -e DURABLE_WORKFLOW_STATE_DUPLICATES \
-    -e DURABLE_WORKFLOW_VALIDATOR_REJECTIONS \
+    -e DURABLE_WORKFLOW_VALIDATOR_APPROVALS -e DURABLE_WORKFLOW_VALIDATOR_REJECTIONS \
     -e SDK_UPDATES_FINISH_RACE_REPETITIONS \
     smoke python /app/scripts/sdk_updates.py "$@"
 }
@@ -99,13 +99,16 @@ for direction in php:php php:python php:rust python:php python:python python:rus
 done
 observer matrix
 if [[ $POLYGLOT_UPDATE_VALIDATORS == 1 ]]; then
-  export DURABLE_WORKFLOW_VALIDATOR_REJECTIONS=''
+  export DURABLE_WORKFLOW_VALIDATOR_APPROVALS='' DURABLE_WORKFLOW_VALIDATOR_REJECTIONS=''
   for caller in php python rust; do
     for target in php python rust; do
-      result="$(client "$caller" "$target" "${COMPOSE_PROJECT_NAME}-reject-${caller}-${target}" echo reject)"
+      result="$(client "$caller" "$target" "${COMPOSE_PROJECT_NAME}-approve-${caller}-${target}" validated-echo)"
+      DURABLE_WORKFLOW_VALIDATOR_APPROVALS+="${result}"$'\n'
+      result="$(client "$caller" "$target" "${COMPOSE_PROJECT_NAME}-reject-${caller}-${target}" validated-echo reject)"
       DURABLE_WORKFLOW_VALIDATOR_REJECTIONS+="${result}"$'\n'
     done
   done
+  observer validator_approvals
   observer validator_rejections
   for target in php python rust; do
     case "$target" in
@@ -119,7 +122,7 @@ if [[ $POLYGLOT_UPDATE_VALIDATORS == 1 ]]; then
       exit 1
     fi
     for caller in php python rust; do
-      request_id="${COMPOSE_PROJECT_NAME}-${caller}-${target}"
+      request_id="${COMPOSE_PROJECT_NAME}-approve-${caller}-${target}"
       if [[ $worker_logs != *"Echo validator approved $request_id"* ]]; then
         printf 'Missing validator approval for %s.\n' "$request_id" >&2
         exit 1

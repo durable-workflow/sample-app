@@ -124,26 +124,30 @@ pub fn register(worker: &mut Worker) {
             &["updates-finish", "updates-touch"],
         )
         .expect("declare the update workflow's completion signal");
-    worker.register_update("polyglot.rust.updates", "echo", |_ctx, input| async move {
+    let echo = |_ctx, input: Value| async move {
         let request = super::first_argument(&input);
         #[cfg(feature = "update-validators")]
         if request["value"] == "goodbye" {
             eprintln!("Rejected update reached echo handler");
         }
         Ok(json!({"handler_runtime": "rust", "request": request}))
-    });
+    };
+    worker.register_update("polyglot.rust.updates", "echo", echo);
     #[cfg(feature = "update-validators")]
-    worker.register_update_validator("polyglot.rust.updates", "echo", |_ctx, input| {
-        let request = super::first_argument(&input);
-        if request["value"] == "hello" {
-            if let Some(request_id) = request["request_id"].as_str() {
-                eprintln!("Echo validator approved {request_id}");
+    {
+        worker.register_update("polyglot.rust.updates", "validated-echo", echo);
+        worker.register_update_validator("polyglot.rust.updates", "validated-echo", |_ctx, input| {
+            let request = super::first_argument(&input);
+            if request["value"] == "hello" {
+                if let Some(request_id) = request["request_id"].as_str() {
+                    eprintln!("Echo validator approved {request_id}");
+                }
+                Ok(())
+            } else {
+                Err(durable_workflow::UpdateRejection::new("The Rust echo validator requires hello."))
             }
-            Ok(())
-        } else {
-            Err(durable_workflow::UpdateRejection::new("The Rust echo validator requires hello."))
-        }
-    });
+        });
+    }
     worker.register_update("polyglot.rust.updates", "increment", move |ctx, input| async move {
         let identity = diagnostics.then(|| WorkflowIdentity {
             workflow_id: ctx.workflow_id.clone(), run_id: ctx.run_id.clone(),
@@ -191,7 +195,7 @@ pub async fn call(client: Client) -> Result<()> {
             .map_err(|error| Error::Codec(error.to_string()))?;
         request["delta"] = json!(delta);
     }
-    if args[2] == "echo" && args.get(3).is_some_and(|arg| arg == "reject") {
+    if args[2] == "validated-echo" && args.get(3).is_some_and(|arg| arg == "reject") {
         request["value"] = json!("goodbye");
     }
     let response = client

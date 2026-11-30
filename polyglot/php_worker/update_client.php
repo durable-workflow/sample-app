@@ -17,7 +17,7 @@ $client = new Client(
     namespace: (string) getenv('DURABLE_WORKFLOW_NAMESPACE'),
 );
 $request = ['caller' => 'php', 'request_id' => $argv[2], 'value' => 'hello', 'nested' => ['enabled' => true, 'count' => 42]];
-$rejectionProbe = $argv[3] === 'echo' && ($argv[4] ?? null) === 'reject';
+$rejectionProbe = $argv[3] === 'validated-echo' && ($argv[4] ?? null) === 'reject';
 if ($rejectionProbe) {
     $request['value'] = 'goodbye';
 } elseif ($argv[3] === 'increment') {

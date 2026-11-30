@@ -162,7 +162,7 @@ async def start(client):
 
 async def call(client, target, request_id, name, extra=None):
     arguments = request("python", request_id)
-    rejection_probe = name == "echo" and extra == "reject"
+    rejection_probe = name == "validated-echo" and extra == "reject"
     if rejection_probe:
         arguments["value"] = "goodbye"
     elif extra is not None:
@@ -185,21 +185,30 @@ async def call(client, target, request_id, name, extra=None):
          result=serializer.decode_envelope(response["result_envelope"], codec="avro"))
 
 
-async def matrix(client):
-    results = records("DURABLE_WORKFLOW_UPDATE_RESULTS")
+async def matrix(client, *, validated=False):
+    results = records("DURABLE_WORKFLOW_VALIDATOR_APPROVALS" if validated else "DURABLE_WORKFLOW_UPDATE_RESULTS")
     if len(results) != len(DIRECTIONS):
         raise RuntimeError("Not all nine client/handler directions executed.")
     for caller, runtime in DIRECTIONS:
-        request_id = f"{required('DURABLE_WORKFLOW_UPDATE_ID')}-{caller}-{runtime}"
+        marker = "approve-" if validated else ""
+        request_id = f"{required('DURABLE_WORKFLOW_UPDATE_ID')}-{marker}{caller}-{runtime}"
         matches = [result for result in results if result.get("request_id") == request_id]
         if len(matches) != 1 or matches[0].get("caller") != caller:
             raise RuntimeError("Missing or duplicate SDK client observation.")
         execution, history = await observe(client, runtime)
         update_id, related, expected = verify_completed(history, request_id, runtime, caller)
+        if validated and not any(event["event_type"] == "UpdateAccepted"
+                                 and event["payload"].get("update_name") == "validated-echo" for event in related):
+            raise RuntimeError(f"Approval did not accept the validated update: {request_id}")
         if not same_result(matches[0].get("result"), expected):
             raise RuntimeError(f"SDK client result differs from persisted result: {matches[0]!r}")
-        emit(scenario="client-handler", caller=caller, runtime=runtime, run_id=execution.run_id,
+        emit(scenario="validator-approval" if validated else "client-handler",
+             caller=caller, runtime=runtime, run_id=execution.run_id,
              update_id=update_id, result=expected, events=related)
+
+
+async def validator_approvals(client):
+    await matrix(client, validated=True)
 
 
 def verify_validator_rejection(history, observation, caller, runtime, workflow, run, request_id):
@@ -220,11 +229,12 @@ def verify_validator_rejection(history, observation, caller, runtime, workflow, 
         payload = event["payload"]
         if payload.get("update_id") == update_id:
             related.append(event)
-        if event["event_type"] == "UpdateAccepted" and payload.get("update_name") == "echo":
+        if event["event_type"] == "UpdateAccepted" and payload.get("update_name") == "validated-echo":
             args = serializer.decode_envelope(payload["arguments"], codec="avro")
             if args and isinstance(args[0], dict) and args[0].get("request_id") == request_id:
                 raise RuntimeError(f"A second identity accepted the refused update: {request_id}")
-    if [event["event_type"] for event in related] != ["UpdateRejected"]:
+    if ([event["event_type"] for event in related] != ["UpdateRejected"]
+            or related[0]["payload"].get("update_name") != "validated-echo"):
         raise RuntimeError(f"Expected only one rejection audit event for {update_id}: {related!r}")
     arguments = serializer.decode_envelope(related[0]["payload"]["arguments"], codec="avro")
     if not same_result(arguments, [{**request(caller, request_id), "value": "goodbye"}]):
@@ -613,7 +623,7 @@ async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("phase", choices=["start", "call", "matrix", "queued", "replacement", "snapshot", "failure", "finish", "finish_race",
                                          "state_matrix", "state_queued", "state_replacement", "state_duplicates",
-                                         "validator_rejections"])
+                                         "validator_approvals", "validator_rejections"])
     parser.add_argument("arguments", nargs="*")
     args = parser.parse_args()
     async with Client(required("DURABLE_WORKFLOW_SERVER_URL"), token=required("DURABLE_WORKFLOW_AUTH_TOKEN"),
