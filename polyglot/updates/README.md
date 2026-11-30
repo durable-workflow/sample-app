@@ -10,6 +10,22 @@ while IFS= read -r assignment; do export "$assignment"; done \
 SDK_UPDATES_COMPOSE_PROJECT_NAME=sample-app-sdk-updates scripts/sdk-updates.sh
 ```
 
+To qualify authored validators on published packages, use the same command as
+the hosted update check:
+
+```bash
+SDK_UPDATES_COMPOSE_PROJECT_NAME=sample-app-update-validators scripts/sdk-updates.sh --validators
+```
+
+This mode resolves and prints the validator-capable published tuple. In every
+PHP/Python/Rust client-to-worker direction, the authored echo validator approves
+the original input and the handler returns its recorded result. A second input
+must return the SDK's typed pre-acceptance rejection for the original run. Its
+history must contain one `UpdateRejected` audit event and no acceptance,
+application or completion for that request. Worker logs confirm the approval
+and detect an invalid input entering the handler. The ordinary update,
+replacement and cleanup cases also run on this tuple.
+
 The checked-in tuple pins published Server, PHP/Python SDK packages and Rust
 crate versions. The command builds the existing workers, starts an isolated
 MySQL and native Server stack, and exercises each of the three client languages against
@@ -79,8 +95,8 @@ authoring surfaces share the same durable outcome.
 The installed Rust crate must return `UnsupportedUpdateValidators` for a
 registration contract with an empty validator name. Rust SDK 4.25.0 and later
 support authored pre-accept update validators on compatible Server versions.
-The registration check covers malformed declarations. Authored validator
-execution, process loss during an external side effect, and other update
+The registration check covers malformed declarations. Use `--validators` for
+authored validator execution. Loss during an external effect and other update
 ordering races require their own checks.
 
 The command prints the exact tuple, Server digest, UTC interval, SDK results,

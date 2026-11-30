@@ -99,6 +99,39 @@ class DurableUpdateObservationTest(unittest.TestCase):
                     self.verify(history)
 
 
+class ValidatorObservationTest(unittest.TestCase):
+    def setUp(self):
+        self.request_id = "example-reject-python-rust"
+        arguments = [{**updates.request("python", self.request_id), "value": "goodbye"}]
+        self.event = {
+            "event_type": "UpdateRejected",
+            "payload": {"update_id": "rejected", "update_name": "echo", "arguments": serializer.envelope(arguments)},
+        }
+        self.receipt = {
+            "caller": "python", "request_id": self.request_id, "workflow_id": "workflow", "run_id": "run",
+            "update_id": "rejected", "status": 422, "reason": "update_validator_rejected",
+            "message": "The Rust echo validator requires hello.",
+        }
+
+    def verify(self, events, receipt):
+        return updates.verify_validator_rejection(
+            {"events": events}, receipt, "python", "rust", "workflow", "run", self.request_id,
+        )
+
+    def test_retains_original_refusal_identity(self):
+        self.assertEqual(self.verify([self.event], self.receipt), "rejected")
+
+    def test_refuses_mismatched_receipt_or_executed_handler(self):
+        with self.assertRaises(RuntimeError):
+            self.verify([self.event], {**self.receipt, "run_id": "replacement"})
+        for kind in ("UpdateAccepted", "UpdateApplied", "UpdateCompleted"):
+            with self.subTest(kind=kind), self.assertRaises(RuntimeError):
+                self.verify([self.event, {**self.event, "event_type": kind}], self.receipt)
+        accepted = {"event_type": "UpdateAccepted", "payload": {**self.event["payload"], "update_id": "other"}}
+        with self.assertRaises(RuntimeError):
+            self.verify([self.event, accepted], self.receipt)
+
+
 class ClientResultTest(unittest.IsolatedAsyncioTestCase):
     async def test_client_decodes_the_envelope_field(self):
         result = {"handler_runtime": "rust", "request": updates.request("python", "request")}

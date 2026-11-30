@@ -101,6 +101,8 @@ class PythonUpdatesWorkflow:
 
     @workflow.update("echo")
     def echo(self, request):
+        if os.environ.get("POLYGLOT_UPDATE_VALIDATORS") == "1" and request["value"] == "goodbye":
+            print("Rejected update reached echo handler", file=sys.stderr, flush=True)
         return {"handler_runtime": "python", "request": request}
 
     @workflow.update("increment")
@@ -120,6 +122,21 @@ class PythonUpdatesWorkflow:
     def run(self, ctx, request):
         yield ctx.wait_condition(lambda: self.done, key="updates-finish")
         return {"workflow_runtime": "python", "request": request, "state": self.current_counter()}
+
+
+def updates_workflow():
+    if os.environ.get("POLYGLOT_UPDATE_VALIDATORS") != "1":
+        return PythonUpdatesWorkflow
+
+    @workflow.defn(name="polyglot.python.updates")
+    class ValidatedUpdatesWorkflow(PythonUpdatesWorkflow):
+        @workflow.update_validator("echo")
+        def validate_echo(self, request):
+            if request["value"] != "hello":
+                raise ValueError("The Python echo validator requires hello.")
+            print(f"Echo validator approved {request['request_id']}", file=sys.stderr, flush=True)
+
+    return ValidatedUpdatesWorkflow
 
 
 @workflow.defn(name="polyglot.python-to-php.greeter")
@@ -466,7 +483,7 @@ async def main() -> int:
                 PythonGreeterWorkflow,
                 PythonTimerWorkflow,
                 PythonConcurrentTimersWorkflow,
-                PythonUpdatesWorkflow,
+                updates_workflow(),
                 PythonToPhpGreeterWorkflow,
                 PythonToPhpTypeRoundtripWorkflow,
                 PythonToPhpBinaryTypeRoundtripWorkflow,

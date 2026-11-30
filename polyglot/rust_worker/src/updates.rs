@@ -125,7 +125,24 @@ pub fn register(worker: &mut Worker) {
         )
         .expect("declare the update workflow's completion signal");
     worker.register_update("polyglot.rust.updates", "echo", |_ctx, input| async move {
-        Ok(json!({"handler_runtime": "rust", "request": super::first_argument(&input)}))
+        let request = super::first_argument(&input);
+        #[cfg(feature = "update-validators")]
+        if request["value"] == "goodbye" {
+            eprintln!("Rejected update reached echo handler");
+        }
+        Ok(json!({"handler_runtime": "rust", "request": request}))
+    });
+    #[cfg(feature = "update-validators")]
+    worker.register_update_validator("polyglot.rust.updates", "echo", |_ctx, input| {
+        let request = super::first_argument(&input);
+        if request["value"] == "hello" {
+            if let Some(request_id) = request["request_id"].as_str() {
+                eprintln!("Echo validator approved {request_id}");
+            }
+            Ok(())
+        } else {
+            Err(durable_workflow::UpdateRejection::new("The Rust echo validator requires hello."))
+        }
     });
     worker.register_update("polyglot.rust.updates", "increment", move |ctx, input| async move {
         let identity = diagnostics.then(|| WorkflowIdentity {
@@ -174,9 +191,24 @@ pub async fn call(client: Client) -> Result<()> {
             .map_err(|error| Error::Codec(error.to_string()))?;
         request["delta"] = json!(delta);
     }
-    let result = client
+    if args[2] == "echo" && args.get(3).is_some_and(|arg| arg == "reject") {
+        request["value"] = json!("goodbye");
+    }
+    let response = client
         .update_workflow(&args[0], &args[2], json!([request]), Some(&args[1]))
-        .await?;
+        .await;
+    #[cfg(feature = "update-validators")]
+    if let Err(error) = &response {
+        if let Some(rejection) = error.update_validator_rejection() {
+            println!("{}", json!({
+                "caller": "rust", "workflow_id": rejection.workflow_id, "run_id": rejection.run_id,
+                "update_id": rejection.update_id, "request_id": args[1], "status": rejection.status,
+                "reason": rejection.body["reason"], "message": rejection.message,
+            }));
+            return Ok(());
+        }
+    }
+    let result = response?;
     println!(
         "{}",
         json!({"caller": "rust", "request_id": args[1], "result": result})

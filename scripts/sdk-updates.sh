@@ -2,18 +2,29 @@
 set -euo pipefail
 
 if [[ "${1:-}" == --help ]]; then
-  printf '%s\n' 'Usage: scripts/sdk-updates.sh' \
+  printf '%s\n' 'Usage: scripts/sdk-updates.sh [--validators]' \
     'Runs nine PHP/Python/Rust client/update-handler directions, state mutation and queries, committed snapshots, all-worker replacement, duplicate requests, handler failure and validator refusal.' \
+    'Use --validators to resolve the validator-capable published tuple and run authored approvals and rejections in all nine directions.' \
     'SDK_UPDATES_FINISH_RACE_REPETITIONS=0..20 adds Rust signal completion during update replay.' \
     'Requires Docker Compose and exact assignments from scripts/resolve-current-artifacts.sh.' \
     'SDK_UPDATES_COMPOSE_PROJECT_NAME selects an isolated project. All project resources are removed on exit.'
   exit 0
 fi
-[[ $# == 0 ]] || exit 2
+export POLYGLOT_UPDATE_VALIDATORS=0
+if [[ $# == 1 && $1 == --validators ]]; then
+  POLYGLOT_UPDATE_VALIDATORS=1
+elif [[ $# != 0 ]]; then
+  exit 2
+fi
 export SDK_UPDATES_FINISH_RACE_REPETITIONS="${SDK_UPDATES_FINISH_RACE_REPETITIONS:-0}"
 export POLYGLOT_UPDATE_DIAGNOSTICS=1
 [[ "$SDK_UPDATES_FINISH_RACE_REPETITIONS" =~ ^([0-9]|1[0-9]|20)$ ]] || exit 2
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ $POLYGLOT_UPDATE_VALIDATORS == 1 ]]; then
+  assignments="$(SAMPLE_APP_PHP_SDK_VERSION=3.35.0 SAMPLE_APP_RUST_SDK_VERSION=4.26.0 \
+    "$repo_root/scripts/resolve-current-artifacts.sh")"
+  while IFS= read -r assignment; do export "$assignment"; done <<< "$assignments"
+fi
 "$repo_root/scripts/prepare-apt-build-source.sh"
 export COMPOSE_PROJECT_NAME="${SDK_UPDATES_COMPOSE_PROJECT_NAME:-sample-app-sdk-updates-$(date -u +%Y%m%d%H%M%S)}"
 [[ "$COMPOSE_PROJECT_NAME" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || exit 2
@@ -55,6 +66,7 @@ observer() {
     -e DURABLE_WORKFLOW_UPDATE_ID -e DURABLE_WORKFLOW_UPDATE_RUNS \
     -e DURABLE_WORKFLOW_UPDATE_RESULTS -e DURABLE_WORKFLOW_UPDATE_QUEUED \
     -e DURABLE_WORKFLOW_STATE_RESULTS -e DURABLE_WORKFLOW_STATE_QUEUED -e DURABLE_WORKFLOW_STATE_DUPLICATES \
+    -e DURABLE_WORKFLOW_VALIDATOR_REJECTIONS \
     -e SDK_UPDATES_FINISH_RACE_REPETITIONS \
     smoke python /app/scripts/sdk_updates.py "$@"
 }
@@ -86,6 +98,36 @@ for direction in php:php php:python php:rust python:php python:python python:rus
   DURABLE_WORKFLOW_UPDATE_RESULTS+="${result}"$'\n'
 done
 observer matrix
+if [[ $POLYGLOT_UPDATE_VALIDATORS == 1 ]]; then
+  export DURABLE_WORKFLOW_VALIDATOR_REJECTIONS=''
+  for caller in php python rust; do
+    for target in php python rust; do
+      result="$(client "$caller" "$target" "${COMPOSE_PROJECT_NAME}-reject-${caller}-${target}" echo reject)"
+      DURABLE_WORKFLOW_VALIDATOR_REJECTIONS+="${result}"$'\n'
+    done
+  done
+  observer validator_rejections
+  for target in php python rust; do
+    case "$target" in
+      php) worker=php-same-workflow-worker ;;
+      python) worker=python-workflow-worker ;;
+      rust) worker=rust-workflow-worker ;;
+    esac
+    worker_logs="$("${compose[@]}" logs --no-color "$worker")"
+    if [[ $worker_logs == *"Rejected update reached echo handler"* ]]; then
+      printf 'Rejected update reached the %s handler.\n' "$target" >&2
+      exit 1
+    fi
+    for caller in php python rust; do
+      request_id="${COMPOSE_PROJECT_NAME}-${caller}-${target}"
+      if [[ $worker_logs != *"Echo validator approved $request_id"* ]]; then
+        printf 'Missing validator approval for %s.\n' "$request_id" >&2
+        exit 1
+      fi
+    done
+  done
+  printf 'All nine approvals reached the validator, and no refused request reached a handler.\n'
+fi
 observer snapshot
 
 export DURABLE_WORKFLOW_STATE_RESULTS=''
