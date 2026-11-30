@@ -9,7 +9,7 @@ import os
 from dataclasses import asdict
 from urllib.parse import quote
 
-from durable_workflow import Client, UpdateFailed, serializer
+from durable_workflow import Client, UpdateFailed, UpdateRejected, serializer
 
 RUNTIMES = ("php", "python", "rust")
 DIRECTIONS = tuple((caller, runtime) for caller in RUNTIMES for runtime in RUNTIMES)
@@ -170,12 +170,14 @@ async def call(client, target, request_id, name, extra=None):
     try:
         response = await client.update_workflow(target, name, args=[arguments],
                                                wait_for="completed", request_id=request_id)
-    except UpdateFailed as error:
-        if not rejection_probe or error.reason != "update_validator_rejected":
+    except UpdateRejected as error:
+        body = error.body
+        if (not rejection_probe or not isinstance(body, dict)
+                or body.get("reason") != "update_validator_rejected"):
             raise
-        emit(caller="python", request_id=request_id, status=error.status, reason=error.reason,
-             workflow_id=error.workflow_id, run_id=error.run_id, update_id=error.update_id,
-             message=error.body.get("message"))
+        emit(caller="python", request_id=request_id, reason=body["reason"],
+             workflow_id=body.get("workflow_id"), run_id=body.get("run_id"), update_id=body.get("update_id"),
+             message=body.get("message"))
         return
     if response.get("update_status") != "completed":
         raise RuntimeError(f"Update did not complete: {response!r}")
@@ -203,9 +205,11 @@ async def matrix(client):
 def verify_validator_rejection(history, observation, caller, runtime, workflow, run, request_id):
     expected = {
         "caller": caller, "request_id": request_id, "workflow_id": workflow, "run_id": run,
-        "status": 422, "reason": "update_validator_rejected",
+        "reason": "update_validator_rejected",
         "message": f"The {VALIDATOR_NAMES[runtime]} echo validator requires hello.",
     }
+    if caller != "python":
+        expected["status"] = 422
     if not all(observation.get(key) == value for key, value in expected.items()):
         raise RuntimeError(f"Unexpected validator refusal: {observation!r}")
     update_id = observation.get("update_id")

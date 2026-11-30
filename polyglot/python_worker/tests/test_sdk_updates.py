@@ -27,8 +27,14 @@ class UpdateFailed(Exception):
             setattr(self, name, body.get(name))
 
 
+class UpdateRejected(Exception):
+    def __init__(self, message, *, body):
+        super().__init__(message)
+        self.body = body
+
+
 with patch.dict(sys.modules, {"durable_workflow": types.SimpleNamespace(
-        Client=object, UpdateFailed=UpdateFailed, serializer=serializer)}):
+        Client=object, UpdateFailed=UpdateFailed, UpdateRejected=UpdateRejected, serializer=serializer)}):
     spec.loader.exec_module(updates)
 
 
@@ -109,7 +115,7 @@ class ValidatorObservationTest(unittest.TestCase):
         }
         self.receipt = {
             "caller": "python", "request_id": self.request_id, "workflow_id": "workflow", "run_id": "run",
-            "update_id": "rejected", "status": 422, "reason": "update_validator_rejected",
+            "update_id": "rejected", "reason": "update_validator_rejected",
             "message": "The Rust echo validator requires hello.",
         }
 
@@ -133,6 +139,17 @@ class ValidatorObservationTest(unittest.TestCase):
 
 
 class ClientResultTest(unittest.IsolatedAsyncioTestCase):
+    async def test_client_reads_refusal_from_typed_validator_error(self):
+        body = {"reason": "update_validator_rejected", "workflow_id": "workflow", "run_id": "run",
+                "update_id": "update", "message": "The Rust echo validator requires hello."}
+        client = types.SimpleNamespace(update_workflow=AsyncMock(
+            side_effect=UpdateRejected(body["message"], body=body),
+        ))
+        with patch.object(updates, "emit") as emit:
+            await updates.call(client, "workflow", "request", "echo", "reject")
+        self.assertEqual(emit.call_args.kwargs, {**body, "caller": "python", "request_id": "request"})
+        self.assertEqual(client.update_workflow.call_args.kwargs["args"][0]["value"], "goodbye")
+
     async def test_client_decodes_the_envelope_field(self):
         result = {"handler_runtime": "rust", "request": updates.request("python", "request")}
         client = types.SimpleNamespace(update_workflow=AsyncMock(return_value={
