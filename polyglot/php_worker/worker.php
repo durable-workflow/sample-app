@@ -496,9 +496,23 @@ function configureWorkflows(Worker $worker, PayloadCodec $codec): void
             'state' => incrementState($context->updates('increment'))];
     });
     $worker->declareSignal('polyglot.php.updates', 'updates-finish', static fn (): mixed => null);
-    $worker->registerUpdate('polyglot.php.updates', 'echo', static function (QueryContext $context, array $request): array {
+    $echo = static function (QueryContext $context, array $request): array {
+        if (getenv('POLYGLOT_UPDATE_VALIDATORS') === '1' && $request['value'] === 'goodbye') {
+            fwrite(STDERR, "Rejected update reached echo handler\n");
+        }
+
         return ['handler_runtime' => 'php', 'request' => $request];
-    });
+    };
+    $worker->registerUpdate('polyglot.php.updates', 'echo', $echo);
+    if (getenv('POLYGLOT_UPDATE_VALIDATORS') === '1') {
+        $worker->registerUpdate('polyglot.php.updates', 'validated-echo', $echo);
+        $worker->registerUpdateValidator('polyglot.php.updates', 'validated-echo', static function (QueryContext $context, array $request): void {
+            if ($request['value'] !== 'hello') {
+                throw new DomainException('The PHP echo validator requires hello.');
+            }
+            fwrite(STDERR, 'Echo validator approved '.$request['request_id'].PHP_EOL);
+        });
+    }
     $worker->registerUpdate('polyglot.php.updates', 'increment', static function (QueryContext $context, array $request) use ($codec): array {
         $state = appliedIncrementState($context, $codec);
         $state['counter'] += $request['delta'];

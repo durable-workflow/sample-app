@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+update-validators = []
+
 [dependencies]
 apache-avro = "=0.21.0"
 base64 = "=0.22.1"

@@ -27,8 +27,14 @@ class UpdateFailed(Exception):
             setattr(self, name, body.get(name))
 
 
+class UpdateRejected(Exception):
+    def __init__(self, message, *, body):
+        super().__init__(message)
+        self.body = body
+
+
 with patch.dict(sys.modules, {"durable_workflow": types.SimpleNamespace(
-        Client=object, UpdateFailed=UpdateFailed, serializer=serializer)}):
+        Client=object, UpdateFailed=UpdateFailed, UpdateRejected=UpdateRejected, serializer=serializer)}):
     spec.loader.exec_module(updates)
 
 
@@ -99,7 +105,52 @@ class DurableUpdateObservationTest(unittest.TestCase):
                     self.verify(history)
 
 
+class ValidatorObservationTest(unittest.TestCase):
+    def setUp(self):
+        self.request_id = "example-reject-python-rust"
+        arguments = [{**updates.request("python", self.request_id), "value": "goodbye"}]
+        self.event = {
+            "event_type": "UpdateRejected",
+            "payload": {"update_id": "rejected", "update_name": "validated-echo",
+                        "arguments": serializer.envelope(arguments)},
+        }
+        self.receipt = {
+            "caller": "python", "request_id": self.request_id, "workflow_id": "workflow", "run_id": "run",
+            "update_id": "rejected", "reason": "update_validator_rejected",
+            "message": "The Rust echo validator requires hello.",
+        }
+
+    def verify(self, events, receipt):
+        return updates.verify_validator_rejection(
+            {"events": events}, receipt, "python", "rust", "workflow", "run", self.request_id,
+        )
+
+    def test_retains_original_refusal_identity(self):
+        self.assertEqual(self.verify([self.event], self.receipt), "rejected")
+
+    def test_refuses_mismatched_receipt_or_executed_handler(self):
+        with self.assertRaises(RuntimeError):
+            self.verify([self.event], {**self.receipt, "run_id": "replacement"})
+        for kind in ("UpdateAccepted", "UpdateApplied", "UpdateCompleted"):
+            with self.subTest(kind=kind), self.assertRaises(RuntimeError):
+                self.verify([self.event, {**self.event, "event_type": kind}], self.receipt)
+        accepted = {"event_type": "UpdateAccepted", "payload": {**self.event["payload"], "update_id": "other"}}
+        with self.assertRaises(RuntimeError):
+            self.verify([self.event, accepted], self.receipt)
+
+
 class ClientResultTest(unittest.IsolatedAsyncioTestCase):
+    async def test_client_reads_refusal_from_typed_validator_error(self):
+        body = {"reason": "update_validator_rejected", "workflow_id": "workflow", "run_id": "run",
+                "update_id": "update", "message": "The Rust echo validator requires hello."}
+        client = types.SimpleNamespace(update_workflow=AsyncMock(
+            side_effect=UpdateRejected(body["message"], body=body),
+        ))
+        with patch.object(updates, "emit") as emit:
+            await updates.call(client, "workflow", "request", "validated-echo", "reject")
+        self.assertEqual(emit.call_args.kwargs, {**body, "caller": "python", "request_id": "request"})
+        self.assertEqual(client.update_workflow.call_args.kwargs["args"][0]["value"], "goodbye")
+
     async def test_client_decodes_the_envelope_field(self):
         result = {"handler_runtime": "rust", "request": updates.request("python", "request")}
         client = types.SimpleNamespace(update_workflow=AsyncMock(return_value={
