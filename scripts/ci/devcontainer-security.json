@@ -210,6 +210,132 @@
       "requires_packages": [
         "pkg:deb/debian/linux-libc-dev@6.1.190-1"
       ]
+    },
+    {
+      "ids": [
+        "CVE-2026-135736"
+      ],
+      "purl": "pkg:deb/debian/libavcodec59@7:5.1.9-0+deb12u1",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavcodec59/copyright, /var/lib/dpkg/info/libavcodec59:amd64.md5sums",
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavcodec59/copyright, /var/lib/dpkg/info/libavcodec59:arm64.md5sums"
+      ],
+      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
+      ],
+      "requires_packages": [
+        "pkg:deb/debian/libavcodec59@7:5.1.9-0+deb12u1"
+      ]
+    },
+    {
+      "ids": [
+        "CVE-2026-135736"
+      ],
+      "purl": "pkg:deb/debian/libavdevice59@7:5.1.9-0+deb12u1",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavdevice59/copyright, /var/lib/dpkg/info/libavdevice59:amd64.md5sums",
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavdevice59/copyright, /var/lib/dpkg/info/libavdevice59:arm64.md5sums"
+      ],
+      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
+      ],
+      "requires_packages": [
+        "pkg:deb/debian/libavdevice59@7:5.1.9-0+deb12u1"
+      ]
+    },
+    {
+      "ids": [
+        "CVE-2026-135736"
+      ],
+      "purl": "pkg:deb/debian/libavformat59@7:5.1.9-0+deb12u1",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavformat59/copyright, /var/lib/dpkg/info/libavformat59:amd64.md5sums",
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavformat59/copyright, /var/lib/dpkg/info/libavformat59:arm64.md5sums"
+      ],
+      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
+      ],
+      "requires_packages": [
+        "pkg:deb/debian/libavformat59@7:5.1.9-0+deb12u1"
+      ]
+    },
+    {
+      "ids": [
+        "CVE-2026-135736"
+      ],
+      "purl": "pkg:deb/debian/libavutil57@7:5.1.9-0+deb12u1",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavutil57/copyright, /var/lib/dpkg/info/libavutil57:amd64.md5sums",
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavutil57/copyright, /var/lib/dpkg/info/libavutil57:arm64.md5sums"
+      ],
+      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
+      ],
+      "requires_packages": [
+        "pkg:deb/debian/libavutil57@7:5.1.9-0+deb12u1"
+      ]
+    },
+    {
+      "ids": [
+        "CVE-2026-135736"
+      ],
+      "purl": "pkg:deb/debian/libpostproc56@7:5.1.9-0+deb12u1",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libpostproc56/copyright, /var/lib/dpkg/info/libpostproc56:amd64.md5sums",
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libpostproc56/copyright, /var/lib/dpkg/info/libpostproc56:arm64.md5sums"
+      ],
+      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
+      ],
+      "requires_packages": [
+        "pkg:deb/debian/libpostproc56@7:5.1.9-0+deb12u1"
+      ]
+    },
+    {
+      "ids": [
+        "CVE-2026-135736"
+      ],
+      "purl": "pkg:deb/debian/libswresample4@7:5.1.9-0+deb12u1",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libswresample4/copyright, /var/lib/dpkg/info/libswresample4:amd64.md5sums",
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libswresample4/copyright, /var/lib/dpkg/info/libswresample4:arm64.md5sums"
+      ],
+      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
+      ],
+      "requires_packages": [
+        "pkg:deb/debian/libswresample4@7:5.1.9-0+deb12u1"
+      ]
+    },
+    {
+      "ids": [
+        "CVE-2026-135736"
+      ],
+      "purl": "pkg:deb/debian/libswscale6@7:5.1.9-0+deb12u1",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libswscale6/copyright, /var/lib/dpkg/info/libswscale6:amd64.md5sums",
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libswscale6/copyright, /var/lib/dpkg/info/libswscale6:arm64.md5sums"
+      ],
+      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
+      ],
+      "requires_packages": [
+        "pkg:deb/debian/libswscale6@7:5.1.9-0+deb12u1"
+      ]
     }
   ],
   "reviewed_unfixed_critical": [
@@ -309,6 +435,37 @@
         "https://www.openssh.org/releasenotes.html#10.4p1"
       ],
       "distribution": "debian/12"
+    },
+    {
+      "ids": [
+        "CVE-2026-135736"
+      ],
+      "purl": "pkg:deb/debian/libavfilter8@7:5.1.9-0+deb12u1",
+      "distribution": "debian/12",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavfilter8/copyright, /var/lib/dpkg/info/libavfilter8:amd64.md5sums",
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavfilter8/copyright, /var/lib/dpkg/info/libavfilter8:arm64.md5sums"
+      ],
+      "reason": "Debian has no Bookworm fix. The deband coupling defect needs a deband filter plus sendcmd or zmq in an ffmpeg filtergraph; reviewed repository ffmpeg calls use fixed arguments with no filtergraph, and workspace execution adds no authority. A supported fix, an untrusted filtergraph path or a customer-facing media role invalidates this disposition.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
+      ]
+    },
+    {
+      "ids": [
+        "CVE-2026-135736"
+      ],
+      "purl": "pkg:deb/debian/ffmpeg@7:5.1.9-0+deb12u1",
+      "distribution": "debian/12",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/ffmpeg/copyright, /var/lib/dpkg/info/ffmpeg.md5sums, /var/lib/dpkg/info/ffmpeg.list"
+      ],
+      "reason": "The CLI loads the affected libavfilter8 code. Reviewed repository ffmpeg calls use fixed arguments without deband, sendcmd or zmq filters, and workspace execution adds no authority. A supported fix, an untrusted filtergraph path or a customer-facing media role invalidates this disposition.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
+      ]
     }
   ]
 }
