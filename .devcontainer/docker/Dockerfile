@@ -35,15 +35,15 @@ RUN set -eux; \
     /out/gosu --version; \
     /out/gosu nobody id; \
     curl --fail --location --proto '=https' \
-        https://codeload.github.com/docker/compose/tar.gz/6cbc19a3fd59e305fb814dca4d854a4fb67d2941 -o /tmp/compose.tar.gz; \
-    echo '2293b570f258dfc6e38e0bfdd3fa0e710324a7cf0449994304b524af8fb4f06c  /tmp/compose.tar.gz' | sha256sum --check -; \
+        https://codeload.github.com/docker/compose/tar.gz/60046ef6022f64924562cb01806aaee0353ea5a1 -o /tmp/compose.tar.gz; \
+    echo '186a0cd4ba95a5a9b98f4768d86d3ea29b9e8d96ec09df0eec50f4bf6be8deaf  /tmp/compose.tar.gz' | sha256sum --check -; \
     mkdir -p /usr/src/compose; \
     tar --extract --gzip --file=/tmp/compose.tar.gz --strip-components=1 --directory=/usr/src/compose; \
     cd /usr/src/compose; \
     git apply --unidiff-zero --check /tmp/compose-go-net.patch; \
     git apply --unidiff-zero /tmp/compose-go-net.patch; \
     go build -mod=readonly -trimpath \
-        -ldflags='-s -w -X github.com/docker/compose/v5/internal.Version=5.6.1+sample.2' \
+        -ldflags='-s -w -X github.com/docker/compose/v5/internal.Version=5.8.1+sample.1' \
         -buildvcs=false -o /out/docker-compose ./cmd; \
     go mod verify; \
     go version -m /out/docker-compose; \
