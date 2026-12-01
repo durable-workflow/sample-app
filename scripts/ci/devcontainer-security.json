@@ -68,6 +68,24 @@
     },
     {
       "ids": [
+        "CVE-2023-45853"
+      ],
+      "purl": "pkg:deb/debian/zlib1g@1:1.2.13.dfsg-1+deb12u1",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/zlib1g/copyright, /var/lib/dpkg/info/zlib1g:amd64.md5sums",
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/zlib1g/copyright, /var/lib/dpkg/info/zlib1g:arm64.md5sums"
+      ],
+      "reason": "Bookworm does not build the affected MiniZip code from this exact src:zlib version; the reviewed image contains no MiniZip paths.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7319512043",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2023-45853"
+      ],
+      "requires_packages": [
+        "pkg:deb/debian/zlib1g@1:1.2.13.dfsg-1+deb12u1"
+      ]
+    },
+    {
+      "ids": [
         "CVE-2025-47917"
       ],
       "purl": "pkg:deb/debian/libmbedcrypto7@2.28.3-1",
