@@ -6,7 +6,6 @@ use App\Workflows\Diagnostics\DiagnosticFailureWorkflow;
 use App\Workflows\Elapsed\ElapsedTimeWorkflow;
 use App\Workflows\Microservice\MicroserviceWorkflow;
 use App\Workflows\Playwright\CheckConsoleErrorsWorkflow;
-use App\Workflows\Polyglot\PolyglotWorkflow;
 use App\Workflows\Prism\PrismWorkflow;
 use App\Workflows\Simple\SimpleWorkflow;
 use App\Workflows\Webhooks\WebhookWorkflow;
@@ -111,16 +110,6 @@ return [
                 ['name' => 'toolCalls', 'type' => 'array', 'description' => 'Ordered list of {type, args} tool calls to dispatch through the sandbox.'],
                 ['name' => 'provider', 'type' => 'string|null', 'description' => 'Provider override; defaults to config(durable-workflow-ai.default).'],
                 ['name' => 'snapshotEveryNCalls', 'type' => 'int', 'default' => 0],
-            ],
-        ],
-        'polyglot' => [
-            'class' => PolyglotWorkflow::class,
-            'description' => 'PHP-authored PolyglotWorkflow routes an order calculation to Python and its receipt to Rust through one Durable Workflow Server.',
-            'pattern' => 'one workflow coordinating distinct language activity queues',
-            'command' => 'scripts/polyglot.sh',
-            'requires' => ['Docker from the prepared Codespaces image'],
-            'arguments' => [
-                ['name' => 'request', 'type' => 'array', 'description' => 'Customer name and order items.'],
             ],
         ],
         'diagnostic_failure' => [

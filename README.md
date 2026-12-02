@@ -39,6 +39,11 @@ PHP workflow sends an order calculation to a Python activity, then sends that
 result to a Rust activity that produces a receipt. The final result identifies
 all three runtimes and the artifact versions used for the run.
 
+The PHP workflow is `polyglot.PolyglotWorkflow` in
+[`polyglot/php_worker/worker.php`](polyglot/php_worker/worker.php), which also
+registers the other PHP-authored polyglot workflow types. The Rust activities
+and workflows live in [`polyglot/rust_worker`](polyglot/rust_worker).
+
 The build scripts prepare the pinned public central source and verify it before
 building. They use no credentials. For a manual Compose build, prepare it first:
 
@@ -283,7 +288,7 @@ tests under [tests/Feature/Workflows](tests/Feature/Workflows).
 | `SagaWorkflow` | Compensation after a failed step |
 | `SubscriptionWorkflow` | Long-running lifecycle and cancellation |
 | `SandboxAgentWorkflow` | Durable sandbox provisioning, snapshots, recovery, and cleanup |
-| `PolyglotWorkflow` | PHP workflow with Python and Rust activities |
+| `polyglot.PolyglotWorkflow` ([`polyglot/php_worker/worker.php`](polyglot/php_worker/worker.php)) | Service-mode PHP workflow with Python and Rust activities |
 | `ConversationWorkflow` (`php artisan app:conversation`) | Long-lived conversation: ordered signal input, fake model activity, human approval, status query, continue-as-new, and recovery after a lost worker |
 | Service-mode `ConversationWorkflow` (`php artisan app:service-mode-conversation`) | The same conversation on a PHP SDK worker, with `'1 hour'` and `'5 minutes'` written as friendly durations |
 

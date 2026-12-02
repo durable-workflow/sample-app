@@ -16,7 +16,6 @@ use App\Workflows\Ai\AiWorkflow;
 use App\Workflows\Elapsed\ElapsedTimeWorkflow;
 use App\Workflows\Microservice\MicroserviceWorkflow;
 use App\Workflows\Playwright\CheckConsoleErrorsWorkflow;
-use App\Workflows\Polyglot\PolyglotWorkflow;
 use App\Workflows\Prism\PrismWorkflow;
 use App\Workflows\Simple\SimpleWorkflow;
 use App\Workflows\Webhooks\WebhookWorkflow;
@@ -130,7 +129,7 @@ class McpWorkflowServerTest extends TestCase
                     ->where('workflow_id_kind', 'workflow_instance_id')
                     ->where('run_id_kind', 'workflow_run_id')
                     ->has('status_values')
-                    ->has('available_workflows', 10)
+                    ->has('available_workflows', 9)
                     ->where('available_workflows.0.key', 'simple')
                     ->where('available_workflows.0.class', SimpleWorkflow::class)
                     ->where('available_workflows.0.pattern', 'deterministic activity chain')
@@ -157,13 +156,9 @@ class McpWorkflowServerTest extends TestCase
                     ->where('available_workflows.7.class', SandboxAgentWorkflow::class)
                     ->where('available_workflows.7.pattern', 'agent sandbox lifecycle (provision, dispatch, snapshot/restore, cleanup)')
                     ->where('available_workflows.7.command', 'php artisan app:sandbox')
-                    ->where('available_workflows.8.key', 'polyglot')
-                    ->where('available_workflows.8.class', PolyglotWorkflow::class)
-                    ->where('available_workflows.8.pattern', 'one workflow coordinating distinct language activity queues')
-                    ->where('available_workflows.8.command', 'scripts/polyglot.sh')
-                    ->where('available_workflows.9.key', 'diagnostic_failure')
-                    ->where('available_workflows.9.requires', [])
-                    ->where('available_workflows.9.pattern', 'agent diagnostic failure drill')
+                    ->where('available_workflows.8.key', 'diagnostic_failure')
+                    ->where('available_workflows.8.requires', [])
+                    ->where('available_workflows.8.pattern', 'agent diagnostic failure drill')
                     ->etc();
             });
     }
