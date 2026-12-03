@@ -13,7 +13,7 @@
         "durable-workflow/sdk": "^3.19.0",
         "durable-workflow/workflow": "^2.29.0",
         "durable-workflow/waterline": "^2.18.1",
-        "laravel/framework": "^12.72.0",
+        "laravel/framework": "^12.73.0",
         "laravel/tinker": "^2.10.1"
     },
     "require-dev": {
