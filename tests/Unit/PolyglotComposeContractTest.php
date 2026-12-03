@@ -25,14 +25,8 @@ final class PolyglotComposeContractTest extends TestCase
             array_keys($tuple['artifacts']),
         );
 
-        foreach ($tuple['artifacts'] as $artifact => $version) {
-            $pattern = match ($artifact) {
-                'sdk-rust' => '/^[234]\.\d+\.\d+$/',
-                'sdk-php' => '/^[23]\.\d+\.\d+$/',
-                'server' => '/^3\.\d+\.\d+$/',
-                default => '/^2\.\d+\.\d+$/',
-            };
-            $this->assertMatchesRegularExpression($pattern, $version);
+        foreach ($tuple['artifacts'] as $version) {
+            $this->assertMatchesRegularExpression('/^\d+\.\d+\.\d+$/D', $version);
         }
 
         // Native Server 3.x embeds no Workflow package; the tuple pins its
@@ -72,46 +66,69 @@ final class PolyglotComposeContractTest extends TestCase
 
         $process = new Process(
             [$this->path('scripts/resolve-current-artifacts.sh')],
-            env: ['SAMPLE_APP_RUST_SDK_VERSION' => '2.0.0-rc.99'],
+            env: ['SAMPLE_APP_RUST_SDK_VERSION' => '5.5.1-rc.1'],
         );
         $process->run();
 
         $this->assertFalse($process->isSuccessful());
-        $this->assertStringContainsString('must be a stable 2.x, 3.x or 4.x version', $process->getErrorOutput());
+        $this->assertStringContainsString('must be a stable 2.x, 3.x, 4.x or 5.x version', $process->getErrorOutput());
     }
 
-    public function test_current_sdk_majors_resolve_without_changing_frozen_selections(): void
+    public function test_current_sdk_majors_resolve_as_overrides(): void
     {
         $current = $this->resolveArtifacts([
-            'SAMPLE_APP_RUST_SDK_VERSION' => '4.0.0',
-            'SAMPLE_APP_PHP_SDK_PIN' => 'durable-workflow/sdk:3.0.0',
+            'SAMPLE_APP_RUST_SDK_VERSION' => '5.5.1',
+            'SAMPLE_APP_PHP_SDK_PIN' => 'durable-workflow/sdk:3.45.1',
+            'SAMPLE_APP_PYTHON_SDK_VERSION' => '2.39.0',
+            'SAMPLE_APP_SERVER_VERSION' => '3.35.1',
         ]);
 
-        $this->assertSame('4.0.0', $current['DURABLE_WORKFLOW_RUST_SDK_VERSION']);
-        $this->assertSame('3.0.0', $current['DURABLE_WORKFLOW_PHP_SDK_VERSION']);
-        $this->assertSame('durable-workflow/sdk:3.0.0', $current['DURABLE_WORKFLOW_PHP_SDK_PIN']);
-
-        $tuple = json_decode((string) file_get_contents($this->path('polyglot/qualified-artifact-tuple.json')), true, flags: JSON_THROW_ON_ERROR);
-        $tuple['artifacts']['sdk-php'] = '3.0.0';
-        $tuple['artifacts']['sdk-rust'] = '4.0.0';
-        $tuplePath = tempnam(sys_get_temp_dir(), 'dw-current-sdk-tuple-');
-        try {
-            file_put_contents($tuplePath, json_encode($tuple, JSON_THROW_ON_ERROR));
-            $resolved = $this->resolveArtifacts(['DURABLE_WORKFLOW_ARTIFACT_TUPLE_FILE' => $tuplePath]);
-            $this->assertSame('3.0.0', $resolved['DURABLE_WORKFLOW_PHP_SDK_VERSION']);
-            $this->assertSame('4.0.0', $resolved['DURABLE_WORKFLOW_RUST_SDK_VERSION']);
-        } finally {
-            unlink($tuplePath);
-        }
+        $this->assertSame('5.5.1', $current['DURABLE_WORKFLOW_RUST_SDK_VERSION']);
+        $this->assertSame('3.45.1', $current['DURABLE_WORKFLOW_PHP_SDK_VERSION']);
+        $this->assertSame('durable-workflow/sdk:3.45.1', $current['DURABLE_WORKFLOW_PHP_SDK_PIN']);
+        $this->assertSame('2.39.0', $current['DURABLE_WORKFLOW_PYTHON_SDK_VERSION']);
+        $this->assertSame('3.35.1', $current['DURABLE_SERVER_VERSION']);
 
         foreach ([
-            ['SAMPLE_APP_RUST_SDK_VERSION' => '5.0.0'],
+            ['SAMPLE_APP_RUST_SDK_VERSION' => '6.0.0'],
             ['SAMPLE_APP_PHP_SDK_VERSION' => '4.0.0'],
             ['SAMPLE_APP_PHP_SDK_VERSION' => '3.0.0-rc.1'],
+            ['SAMPLE_APP_PYTHON_SDK_VERSION' => '3.0.0'],
         ] as $environment) {
             $process = new Process([$this->path('scripts/resolve-current-artifacts.sh')], env: $environment);
             $process->run();
             $this->assertFalse($process->isSuccessful());
+        }
+    }
+
+    public function test_current_sdk_majors_resolve_in_the_qualified_tuple(): void
+    {
+        $tuple = json_decode((string) file_get_contents($this->path('polyglot/qualified-artifact-tuple.json')), true, flags: JSON_THROW_ON_ERROR);
+        $tuple['artifacts']['sdk-php'] = '3.45.1';
+        $tuple['artifacts']['sdk-python'] = '2.39.0';
+        $tuple['artifacts']['sdk-rust'] = '5.5.1';
+        $tuple['artifacts']['server'] = '3.35.1';
+        $tuple['serverImage'] = 'durableworkflow/server:3.35.1@sha256:'.str_repeat('a', 64);
+        $tuplePath = tempnam(sys_get_temp_dir(), 'dw-current-sdk-tuple-');
+        try {
+            file_put_contents($tuplePath, json_encode($tuple, JSON_THROW_ON_ERROR));
+            $environment = ['DURABLE_WORKFLOW_ARTIFACT_TUPLE_FILE' => $tuplePath];
+            $resolved = $this->resolveArtifacts($environment);
+            $this->assertSame('3.45.1', $resolved['DURABLE_WORKFLOW_PHP_SDK_VERSION']);
+            $this->assertSame('2.39.0', $resolved['DURABLE_WORKFLOW_PYTHON_SDK_VERSION']);
+            $this->assertSame('5.5.1', $resolved['DURABLE_WORKFLOW_RUST_SDK_VERSION']);
+            $this->assertSame($tuple['serverImage'], $resolved['DURABLE_SERVER_IMAGE']);
+
+            foreach (['6.0.0', "5.5.1\n"] as $invalidVersion) {
+                $tuple['artifacts']['sdk-rust'] = $invalidVersion;
+                file_put_contents($tuplePath, json_encode($tuple, JSON_THROW_ON_ERROR));
+                $process = new Process([$this->path('scripts/resolve-current-artifacts.sh')], env: $environment);
+                $process->run();
+                $this->assertFalse($process->isSuccessful());
+                $this->assertStringContainsString('artifact sdk-rust must be a stable', $process->getErrorOutput());
+            }
+        } finally {
+            unlink($tuplePath);
         }
     }
 
