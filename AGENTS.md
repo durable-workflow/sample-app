@@ -7,7 +7,7 @@ When a user asks to create and run a Durable Workflow workflow and activity,
 start with the repository playground instead of the conformance matrix.
 
 - Ask which first-party SDK they want when the request does not say: `php`,
-  `python`, or `rust`.
+  `python`, `rust`, or `go` (preview).
 - Run `scripts/playground <language>`. It scaffolds missing caller-owned source,
   preserves existing source, launches an isolated published Server, and prints
   the completed result and exact Waterline run URL.

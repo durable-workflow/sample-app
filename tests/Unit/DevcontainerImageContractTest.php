@@ -39,7 +39,7 @@ final class DevcontainerImageContractTest extends TestCase
         $dockerfile = (string) file_get_contents($this->path('.devcontainer/docker/Dockerfile'));
         $postCreate = (string) file_get_contents($this->path('.devcontainer/post-create.sh'));
 
-        foreach (['php', 'composer', 'python3', 'rustc', 'cargo', 'node', 'npm', 'docker', 'rg'] as $tool) {
+        foreach (['php', 'composer', 'python3', 'rustc', 'cargo', 'go', 'node', 'npm', 'docker', 'rg'] as $tool) {
             $this->assertStringContainsString($tool, $dockerfile);
         }
 

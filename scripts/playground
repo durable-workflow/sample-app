@@ -27,7 +27,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 COMPOSE_FILE = REPO_ROOT / "playground" / "docker-compose.yml"
 CONTRACT_FILE = REPO_ROOT / "playground" / "contract.json"
-LANGUAGES = ("php", "python", "rust")
+LANGUAGES = ("php", "python", "rust", "go")
 RUNTIMES = ("local", "managed")
 AUTH_TOKEN = "playground-token"
 NAMESPACE = "default"
@@ -104,7 +104,7 @@ def require_command(name: str) -> str:
     return path
 
 
-def doctor(*, require_docker: bool = True) -> dict[str, str]:
+def doctor(*, require_docker: bool = True, require_go: bool = False) -> dict[str, str]:
     executables = [
         "php",
         "composer",
@@ -118,6 +118,8 @@ def doctor(*, require_docker: bool = True) -> dict[str, str]:
     ]
     if require_docker:
         executables.append("docker")
+    if require_go:
+        executables.append("go")
     for executable in executables:
         require_command(executable)
 
@@ -165,6 +167,14 @@ def doctor(*, require_docker: bool = True) -> dict[str, str]:
         raise PlaygroundError(
             f"Rust 1.86 or newer is required; found {versions['rustc']}"
         )
+
+    if require_go:
+        versions["go"] = command_output(["go", "version"])
+        go_match = re.search(r"go version go(\d+)\.(\d+)", versions["go"])
+        if go_match is None or tuple(map(int, go_match.groups())) < (1, 26):
+            raise PlaygroundError(
+                f"Go 1.26 or newer is required; found {versions['go']}"
+            )
 
     artifacts = resolve_artifacts()
     runtime = php_runtime()
@@ -522,7 +532,7 @@ def contract_summary(
     namespace: str,
     scenario: dict[str, Any],
 ) -> dict[str, Any]:
-    return {
+    summary = {
         "language": language,
         "runtime": runtime,
         "runtime_url": runtime_url,
@@ -537,6 +547,10 @@ def contract_summary(
         "expected_result": scenario["expected_result"],
         "expected_result_shape": result_shape(scenario["expected_result"]),
     }
+    if language == "go":
+        summary["release_status"] = scenario["release_status"]
+        summary["sdk_module"] = scenario["sdk_module"]
+    return summary
 
 
 def print_contract(
@@ -1028,7 +1042,7 @@ def journey(
         worker_token = AUTH_TOKEN
         client_token = AUTH_TOKEN
 
-    versions = doctor(require_docker=runtime == "local")
+    versions = doctor(require_docker=runtime == "local", require_go=language == "go")
     artifacts = resolve_artifacts()
     suffix = secrets.token_hex(8)
     scenario = runtime_scenario(language, source_dir, suffix, effective_task_queue)
@@ -1220,6 +1234,8 @@ def journey(
         ]
         result = client_result.get("result")
         failures = []
+        if language == "go" and client_result.get("sdk_go") != scenario["sdk_module"]:
+            failures.append("Go client was not built with the declared preview module")
         if description.get("status") != contract["proof"]["required_status"]:
             failures.append(f"status was {description.get('status')!r}")
         if result != scenario["expected_result"]:
@@ -1301,6 +1317,8 @@ def journey(
             "completed_epoch_ms": round(time.time() * 1000),
             "elapsed_ms": round((time.monotonic() - started_monotonic) * 1000),
         }
+        if language == "go":
+            payload["artifacts"]["sdk_go"] = client_result["sdk_go"]
         write_evidence(evidence_path, payload)
         print(
             f"Completed {language} workflow {workflow_id}: {json.dumps(result, separators=(',', ':'))}"
@@ -1375,9 +1393,10 @@ def parse_args() -> argparse.Namespace:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     for language in LANGUAGES:
+        label = "go preview" if language == "go" else language
         journey_parser = subparsers.add_parser(
             language,
-            help=f"Run the {language} playground journey",
+            help=f"Run the {label} playground journey",
             epilog=managed_help,
         )
         journey_parser.add_argument(

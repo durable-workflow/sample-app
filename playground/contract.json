@@ -5,7 +5,8 @@
   "choices": [
     "php",
     "python",
-    "rust"
+    "rust",
+    "go"
   ],
   "source_ownership": "caller",
   "artifact_source": "polyglot/qualified-artifact-tuple.json",
@@ -127,6 +128,45 @@
         },
         "activity_runtime": "rust",
         "workflow_runtime": "rust"
+      }
+    },
+    "go": {
+      "integration": "framework-neutral",
+      "release_status": "preview",
+      "sdk_module": "go.durable-workflow.com/sdk@v0.1.1",
+      "workflow_type": "sample-app.playground.go.authored-workflow",
+      "activity_type": "sample-app.playground.go.authored-activity",
+      "task_queue": "sample-app-playground-go-{run_suffix}",
+      "workflow_id_prefix": "sample-app-playground-go",
+      "input": {
+        "name": "Durable Workflow"
+      },
+      "prepare_command": [
+        "env",
+        "GOWORK=off",
+        "GOTOOLCHAIN=local",
+        "go",
+        "build",
+        "-mod=readonly",
+        "-o",
+        "playground-go",
+        "."
+      ],
+      "worker_command": [
+        "{source}/playground-go",
+        "worker"
+      ],
+      "start_command": [
+        "{source}/playground-go",
+        "start"
+      ],
+      "expected_result": {
+        "greeting": "Hello, Durable Workflow, from the Sample App Go playground",
+        "input": {
+          "name": "Durable Workflow"
+        },
+        "activity_runtime": "go",
+        "workflow_runtime": "go"
       }
     }
   }
