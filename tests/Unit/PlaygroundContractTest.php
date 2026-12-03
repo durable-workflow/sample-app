@@ -20,7 +20,7 @@ final class PlaygroundContractTest extends TestCase
 
         $this->assertSame('durable-workflow.sample-app.playground', $contract['schema'] ?? null);
         $this->assertSame(4, $contract['schema_version'] ?? null);
-        $this->assertSame(['php', 'python', 'rust'], $contract['choices'] ?? null);
+        $this->assertSame(['php', 'python', 'rust', 'go'], $contract['choices'] ?? null);
         $this->assertSame('caller', $contract['source_ownership'] ?? null);
         $this->assertSame('polyglot/qualified-artifact-tuple.json', $contract['artifact_source'] ?? null);
         $this->assertSame('local', $contract['runtime']['default'] ?? null);
@@ -64,6 +64,8 @@ final class PlaygroundContractTest extends TestCase
             $this->assertSame($language, $scenario['expected_result']['activity_runtime'] ?? null);
         }
 
+        $this->assertSame('preview', $contract['scenarios']['go']['release_status'] ?? null);
+        $this->assertSame('go.durable-workflow.com/sdk@v0.1.1', $contract['scenarios']['go']['sdk_module'] ?? null);
         $this->assertSame('laravel-bridge', $contract['scenarios']['php']['integration'] ?? null);
         $phpWorker = file_get_contents($this->path('playground/templates/php/worker.php')) ?: '';
         $this->assertStringContainsString('ProcessCredentialResolver::workerClient', $phpWorker);
@@ -585,6 +587,7 @@ def fake_run(command, *, env=None, cwd=None, capture=False, timeout=None):
             "workflow_id": scenario["workflow_id_prefix"] + "-managed-input-proof",
             "run_id": "managed-run",
             "result": scenario["expected_result"],
+            "sdk_go": scenario.get("sdk_module"),
         })
     else:
         events.append({"role": "worker-test", "env": env})
@@ -615,7 +618,7 @@ def fake_json_command(command, *, env, timeout=30):
     raise AssertionError(command)
 
 globals = journey.__globals__
-globals["doctor"] = lambda *, require_docker=True: (
+globals["doctor"] = lambda *, require_docker=True, require_go=False: (
     (_ for _ in ()).throw(AssertionError("managed mode required Docker"))
     if require_docker else {"dw": "prepared"}
 )
@@ -644,7 +647,7 @@ clock = iter(range(1000))
 globals["time"] = SimpleNamespace(time=lambda: 1234, monotonic=lambda: next(clock) / 1000)
 def fake_prepare(scenario, source):
     if "prepare_command" in scenario:
-        assert source.joinpath("authored-source").read_text() == "rust"
+        assert source.joinpath("authored-source").read_text() in {"rust", "go"}
         events.append({"role": "preparation", "env": globals["clean_environment"]()})
 
 globals["prepare_source"] = fake_prepare
@@ -654,7 +657,7 @@ globals["subprocess"].Popen = fake_popen
 root = Path(sys.argv[2])
 summaries = []
 evidence_paths = []
-for language in ("php", "python", "rust"):
+for language in ("php", "python", "rust", "go"):
     active.clear()
     first_event = len(events)
     source = root / language
@@ -676,7 +679,7 @@ for language in ("php", "python", "rust"):
         "status": "omitted",
         "reason": "managed-waterline-not-validated-by-sdk-playground",
     }
-    if language == "rust":
+    if language in {"rust", "go"}:
         assert events[first_event]["role"] == "preparation"
         assert events[first_event + 1]["role"] == "worker"
     summaries.append(payload["language"])
@@ -686,6 +689,17 @@ validator = runpy.run_path(sys.argv[3])
 contract = json.loads(Path(sys.argv[4]).read_text())
 for evidence_path in evidence_paths:
     validator["validate"](evidence_path, contract)
+
+go_replacement = root / "go-replacement.json"
+go_record = json.loads(evidence_paths[-1].read_text())
+go_record["artifacts"]["sdk_go"] = "go.durable-workflow.com/sdk@(devel)"
+go_replacement.write_text(json.dumps(go_record))
+try:
+    validator["validate"](go_replacement, contract)
+except SystemExit as error:
+    assert "declared Go preview module" in str(error)
+else:
+    raise AssertionError("Unpublished Go module passed validation")
 
 ambiguous_path = root / "ambiguous-managed.json"
 ambiguous = json.loads(evidence_paths[0].read_text())
@@ -745,10 +759,10 @@ PYTHON;
             $process->mustRun();
 
             $output = $process->getOutput();
-            $this->assertStringContainsString('managed-harness=["php", "python", "rust"]', $output);
-            $this->assertSame(3, substr_count($output, 'Worker ready: target=managed'));
-            $this->assertSame(3, substr_count($output, '"runtime_target":"managed"'));
-            foreach (['php', 'python', 'rust'] as $language) {
+            $this->assertStringContainsString('managed-harness=["php", "python", "rust", "go"]', $output);
+            $this->assertSame(4, substr_count($output, 'Worker ready: target=managed'));
+            $this->assertSame(4, substr_count($output, '"runtime_target":"managed"'));
+            foreach (['php', 'python', 'rust', 'go'] as $language) {
                 $this->assertStringContainsString("Editable {$language} source: {$temporaryDirectory}/{$language}", $output);
                 $this->assertStringContainsString("Generated run evidence: {$temporaryDirectory}/{$language}.json", $output);
             }
@@ -1174,6 +1188,7 @@ PYTHON;
         yield 'PHP Laravel bridge' => ['php'];
         yield 'Python SDK' => ['python'];
         yield 'Rust SDK' => ['rust'];
+        yield 'Go SDK preview' => ['go'];
     }
 
     /** @return array<string, mixed> */
@@ -1202,6 +1217,7 @@ PYTHON;
             'composer',
             'docker',
             'dw',
+            'go',
             'php',
             'pip',
             'python',

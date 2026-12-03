@@ -126,7 +126,7 @@ run_in_ready_devcontainer laravel .devcontainer/post-create.sh
 "${compose[@]}" exec -T --user root laravel php /usr/local/share/sample-app/brotli/verify-runtime.php
 
 run_in_ready_devcontainer laravel bash -euc '
-  for command in php composer python3 rustc cargo dw rg node npm docker; do
+  for command in php composer python3 rustc cargo go dw rg node npm docker; do
     command -v "$command" >/dev/null
   done
   docker compose version >/dev/null

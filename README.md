@@ -19,7 +19,7 @@ Already have a Cloud namespace? Start with [PHP on Cloud](#php-on-cloud).
 | Path | Use it when | Command |
 | --- | --- | --- |
 | [Service mode](#service-mode) | PHP, Python, and Rust workers share a standalone or managed runtime | `scripts/polyglot.sh` |
-| [SDK playground](#sdk-playground) | You want to author a small workflow and activity in one SDK | `scripts/playground php`, `python`, or `rust` |
+| [SDK playground](#sdk-playground) | You want to author a small workflow and activity in one SDK | `scripts/playground php`, `python`, `rust`, or `go` (preview) |
 | [Embedded Laravel](#embedded-laravel) | Laravel owns workflow execution and storage | `composer run dev` |
 
 The Codespaces image already contains PHP, Composer, Python, Rust, Cargo,
@@ -171,6 +171,7 @@ Use the same interface for each first-party SDK:
 scripts/playground php
 scripts/playground python
 scripts/playground rust
+scripts/playground go
 ```
 
 Each command creates editable source under `.playground/<language>`, starts an
@@ -182,6 +183,11 @@ The Rust command first builds your worker and client with the committed lock
 and at most two Cargo jobs. Preparation has a five-minute limit and reports
 build errors separately; the worker then has its own 60-second registration
 window. This also applies when you use a managed runtime.
+
+The Go preview uses `go.durable-workflow.com/sdk@v0.1.1` and requires Go 1.26
+or newer. The runner builds the caller-owned worker and client from their
+checked-in module checksums, uses the same isolated Server and Waterline
+as the other SDKs, and records the Go module version in the run evidence.
 
 The generated workflow and activity are yours to edit. `.playground/` and the
 default evidence files are ignored by Git; the evidence is a run report, not
@@ -298,7 +304,7 @@ tests under [tests/Feature/Workflows](tests/Feature/Workflows).
 | --- | --- |
 | `app/Workflows/` | Embedded Laravel examples |
 | `polyglot/` | Service-mode workers and Compose topology |
-| `playground/` | PHP, Python, and Rust authoring templates |
+| `playground/` | PHP, Python, Rust, and Go authoring templates |
 | `scripts/polyglot.sh` | Featured PHP to Python to Rust run |
 | `scripts/playground` | Symmetric SDK authoring runner |
 | `.devcontainer/` | Prepared Codespaces development image |

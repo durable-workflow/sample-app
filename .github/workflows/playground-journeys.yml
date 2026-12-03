@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   journeys:
-    name: Playground journeys (PHP/Python/Rust) on the published tuple
+    name: Playground journeys (PHP/Python/Rust/Go) on the published tuple
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -73,15 +73,25 @@ jobs:
             .devcontainer/docker/with-group-shared-umask "$RUNNER_TEMP/bin/"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
+      - name: Install the development image's Go toolchain
+        run: |
+          image=$(awk '/^FROM golang:.* AS go-tools$/ {print $2}' .devcontainer/docker/Dockerfile)
+          container=$(docker create "$image")
+          trap 'docker rm "$container" >/dev/null' EXIT
+          docker cp "$container:/usr/local/go" "$RUNNER_TEMP/playground-go"
+          echo "$RUNNER_TEMP/playground-go/bin" >> "$GITHUB_PATH"
+
       - name: Check the playground toolchain
         run: scripts/playground doctor
 
       - name: Run each SDK journey against the published native Server
         env:
           PLAYGROUND_SOURCE_ROOT: ${{ env.SAMPLE_APP_PHP_CI_STATE }}/source
+          GOPROXY: https://proxy.golang.org
+          GOSUMDB: sum.golang.org
         run: |
           mkdir -p "$RUNNER_TEMP/playground-evidence"
-          for language in php python rust; do
+          for language in php python rust go; do
             scripts/playground "$language" \
               --evidence "$RUNNER_TEMP/playground-evidence/$language.json"
             scripts/playground down "$language"
@@ -91,7 +101,7 @@ jobs:
       - name: Remove playground services
         if: always()
         run: |
-          for language in php python rust; do scripts/playground down "$language" || true; done
+          for language in php python rust go; do scripts/playground down "$language" || true; done
 
       - name: Retain journey evidence
         if: always()

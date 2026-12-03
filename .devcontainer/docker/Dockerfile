@@ -142,7 +142,7 @@ ARG VCS_REF=unknown
 ARG DURABLE_WORKFLOW_CLI_VERSION
 
 LABEL org.opencontainers.image.title="Durable Workflow Sample App development container" \
-    org.opencontainers.image.description="PHP, Python, Rust, Docker, dw, Node, Composer, and Chromium environment for the Durable Workflow Sample App" \
+    org.opencontainers.image.description="PHP, Python, Rust, Go, Docker, dw, Node, Composer, and Chromium environment for the Durable Workflow Sample App" \
     org.opencontainers.image.source="https://github.com/durable-workflow/sample-app" \
     org.opencontainers.image.revision="${VCS_REF}" \
     org.opencontainers.image.licenses="MIT"
@@ -158,7 +158,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     CARGO_INCREMENTAL=0 \
     CARGO_PROFILE_DEV_DEBUG=0 \
     DURABLE_WORKFLOW_CLI_VERSION=${DURABLE_WORKFLOW_CLI_VERSION} \
-    PATH=/opt/sample-app-playground/python/bin:/usr/local/cargo/bin:${PATH}
+    PATH=/opt/sample-app-playground/python/bin:/usr/local/cargo/bin:/usr/local/go/bin:${PATH}
 
 WORKDIR /var/www/html
 
@@ -167,6 +167,7 @@ COPY --from=composer /usr/bin/composer /usr/local/bin/composer
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=go-tools /out/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY --from=go-tools /out/gosu /usr/local/bin/gosu
+COPY --from=go-tools /usr/local/go /usr/local/go
 COPY --from=rust /usr/local/cargo /usr/local/cargo
 COPY --from=rust /usr/local/rustup /usr/local/rustup
 COPY docker/install-phpredis.sh /usr/local/bin/install-phpredis

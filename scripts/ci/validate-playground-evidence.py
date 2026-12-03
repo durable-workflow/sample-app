@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the authored-source PHP, Python, and Rust playground evidence set."""
+"""Validate the authored-source PHP, Python, Rust, and Go playground evidence set."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 
-LANGUAGES = {"php", "python", "rust"}
+LANGUAGES = {"php", "python", "rust", "go"}
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_PATH = REPO_ROOT / "playground" / "contract.json"
 REQUIRED_EVENTS = {
@@ -94,6 +94,10 @@ def validate(path: Path, contract: dict[str, Any]) -> str:
         require_dict(contract.get("scenarios"), "contract.scenarios").get(language),
         f"contract.scenarios.{language}",
     )
+    if language == "go":
+        sdk = declared.get("sdk_module")
+        if not sdk or artifacts.get("sdk_go") != sdk:
+            fail(f"{path} did not use the declared Go preview module")
     for name in ("workflow_type", "activity_type", "workflow_id_prefix"):
         if effective.get(name) != declared.get(name):
             fail(f"{path} effective {name} drifted from the playground contract")
