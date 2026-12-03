@@ -36,7 +36,6 @@ class Conformance extends Command
         'prism',
         'ai',
         'sandbox',
-        'polyglot',
         'diagnostic_failure',
     ];
 
