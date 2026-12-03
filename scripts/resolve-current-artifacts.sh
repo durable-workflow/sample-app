@@ -24,11 +24,17 @@ parse_tuple() {
 const fs = require('node:fs');
 const path = process.argv[2];
 const expectedSchema = 'durable-workflow.sample-app.polyglot-qualified-artifact-tuple';
-const keys = ['server', 'cli', 'sdk-php', 'sdk-python', 'sdk-rust', 'workflow', 'waterline'];
-const stableV2 = /^2\.\d+\.\d+(?:\+[0-9A-Za-z.-]+)?$/;
-const stableServer = /^3\.\d+\.\d+(?:\+[0-9A-Za-z.-]+)?$/;
-const stablePhp = /^[23]\.\d+\.\d+(?:\+[0-9A-Za-z.-]+)?$/;
-const stableRust = /^[234]\.\d+\.\d+(?:\+[0-9A-Za-z.-]+)?$/;
+const stableV2 = ['2', '2.x'];
+const versionPolicy = {
+  server: ['3', 'native 3.x'],
+  cli: stableV2,
+  'sdk-php': ['[23]', '2.x or 3.x'],
+  'sdk-python': stableV2,
+  'sdk-rust': ['[2345]', '2.x, 3.x, 4.x or 5.x'],
+  workflow: stableV2,
+  waterline: stableV2,
+};
+const stableSuffix = String.raw`\.[0-9]+\.[0-9]+(\+[0-9A-Za-z.-]+)?$`;
 
 let tuple;
 try {
@@ -46,21 +52,18 @@ if (!artifacts || typeof artifacts !== 'object' || Array.isArray(artifacts)) {
   throw new Error(`${path} does not contain an artifacts object`);
 }
 
-const unknown = Object.keys(artifacts).filter(key => !keys.includes(key));
+const unknown = Object.keys(artifacts).filter(key => !Object.hasOwn(versionPolicy, key));
 if (unknown.length > 0) {
   throw new Error(`${path} contains unknown artifacts: ${unknown.sort().join(', ')}`);
 }
 
-for (const key of keys) {
+for (const [key, [major, label]] of Object.entries(versionPolicy)) {
   const version = artifacts[key];
-  const supported = key === 'sdk-rust' ? stableRust : key === 'sdk-php' ? stablePhp
-    : key === 'server' ? stableServer : stableV2;
-  if (typeof version !== 'string' || !supported.test(version)) {
-    const majors = key === 'sdk-rust' ? '2.x, 3.x or 4.x' : key === 'sdk-php' ? '2.x or 3.x'
-      : key === 'server' ? 'native 3.x' : '2.x';
-    throw new Error(`${path} artifact ${key} must be a stable ${majors} version`);
+  const pattern = `^${major}${stableSuffix}`;
+  if (typeof version !== 'string' || new RegExp(pattern).exec(version)?.[0] !== version) {
+    throw new Error(`${path} artifact ${key} must be a stable ${label} version`);
   }
-  process.stdout.write(`${key}=${version}\n`);
+  process.stdout.write(`${key}=${version}=${pattern}=${label}\n`);
 }
 
 // Native Server 3.x is one Rust process with no embedded Workflow package, so
@@ -72,7 +75,7 @@ const image = tuple.serverImage;
 if (image !== undefined) {
   const escaped = artifacts.server.replace(/[.+]/g, '\\$&');
   const pinned = new RegExp(`^[a-z0-9][a-z0-9./-]*/server:${escaped}@sha256:[0-9a-f]{64}$`);
-  if (typeof image !== 'string' || !pinned.test(image)) {
+  if (typeof image !== 'string' || pinned.exec(image)?.[0] !== image) {
     throw new Error(`${path} serverImage must pin the ${artifacts.server} Server tag by digest`);
   }
 }
@@ -80,30 +83,23 @@ process.stdout.write(`server-image=${image ?? `durableworkflow/server:${artifact
 NODE
 }
 
-declare -A tuple=()
-while IFS='=' read -r artifact version; do
+# Reuse the tuple parser's version policies for shell overrides.
+declare -A tuple=() version_patterns=() version_labels=()
+tuple_entries="$(parse_tuple)"
+while IFS='=' read -r artifact version pattern label; do
   tuple["$artifact"]="$version"
-done < <(parse_tuple)
+  version_patterns["$artifact"]="$pattern"
+  version_labels["$artifact"]="$label"
+done <<< "$tuple_entries"
 
 stable_version() {
-  local name="$1"
-  local value="$2"
-  local supported_major=2
-  local supported_label=2.x
-  if [[ "$name" == DURABLE_SERVER_VERSION ]]; then
-    supported_major=3
-    supported_label='native 3.x'
-  elif [[ "$name" == SAMPLE_APP_RUST_SDK_VERSION ]]; then
-    supported_major='[234]'
-    supported_label='2.x, 3.x or 4.x'
-  elif [[ "$name" == DURABLE_WORKFLOW_PHP_SDK_VERSION ]]; then
-    supported_major='[23]'
-    supported_label='2.x or 3.x'
-  fi
+  local artifact="$1"
+  local name="$2"
+  local value="$3"
 
-  if [[ ! "$value" =~ ^${supported_major}\.[0-9]+\.[0-9]+(\+[0-9A-Za-z.-]+)?$ ]]; then
+  if [[ ! "$value" =~ ${version_patterns[$artifact]} ]]; then
     printf 'resolve-current-artifacts: %s must be a stable %s version; received %s\n' \
-      "$name" "$supported_label" "$value" >&2
+      "$name" "${version_labels[$artifact]}" "$value" >&2
     exit 1
   fi
 
@@ -141,14 +137,14 @@ if [[ -z "${SAMPLE_APP_SERVER_VERSION:-}" ]]; then
   detected_server_version="$(version_from_pin "$server_image")"
   server_version="${detected_server_version:-$server_version}"
 fi
-server_version="$(stable_version DURABLE_SERVER_VERSION "$server_version")"
+server_version="$(stable_version server DURABLE_SERVER_VERSION "$server_version")"
 
 cli_pin="${SAMPLE_APP_CLI_PIN:-}"
 cli_version="${SAMPLE_APP_CLI_VERSION:-}"
 if [[ -z "$cli_version" && -n "$cli_pin" ]]; then
   cli_version="$(version_from_pin "$cli_pin")"
 fi
-cli_version="$(stable_version DURABLE_WORKFLOW_CLI_VERSION "${cli_version:-${tuple[cli]}}")"
+cli_version="$(stable_version cli DURABLE_WORKFLOW_CLI_VERSION "${cli_version:-${tuple[cli]}}")"
 cli_pin="${cli_pin:-dw==${cli_version}}"
 
 php_pin="${SAMPLE_APP_PHP_SDK_PIN:-}"
@@ -156,12 +152,12 @@ php_version="${SAMPLE_APP_PHP_SDK_VERSION:-}"
 if [[ -z "$php_version" && -n "$php_pin" ]]; then
   php_version="$(version_from_pin "$php_pin")"
 fi
-php_version="$(stable_version DURABLE_WORKFLOW_PHP_SDK_VERSION "${php_version:-${tuple[sdk-php]}}")"
+php_version="$(stable_version sdk-php DURABLE_WORKFLOW_PHP_SDK_VERSION "${php_version:-${tuple[sdk-php]}}")"
 php_pin="${php_pin:-durable-workflow/sdk:${php_version}}"
 
-python_version="$(stable_version SAMPLE_APP_PYTHON_SDK_VERSION \
+python_version="$(stable_version sdk-python SAMPLE_APP_PYTHON_SDK_VERSION \
   "${SAMPLE_APP_PYTHON_SDK_VERSION:-${tuple[sdk-python]}}")"
-rust_version="$(stable_version SAMPLE_APP_RUST_SDK_VERSION \
+rust_version="$(stable_version sdk-rust SAMPLE_APP_RUST_SDK_VERSION \
   "${SAMPLE_APP_RUST_SDK_VERSION:-${tuple[sdk-rust]}}")"
 
 workflow_pin="${SAMPLE_APP_WORKFLOW_PIN:-}"
@@ -169,7 +165,7 @@ workflow_version="${SAMPLE_APP_WORKFLOW_VERSION:-}"
 if [[ -z "$workflow_version" && -n "$workflow_pin" ]]; then
   workflow_version="$(version_from_pin "$workflow_pin")"
 fi
-workflow_version="$(stable_version DURABLE_WORKFLOW_WORKFLOW_VERSION \
+workflow_version="$(stable_version workflow DURABLE_WORKFLOW_WORKFLOW_VERSION \
   "${workflow_version:-${tuple[workflow]}}")"
 workflow_pin="${workflow_pin:-durable-workflow/workflow:${workflow_version}}"
 
@@ -178,7 +174,7 @@ waterline_version="${SAMPLE_APP_WATERLINE_VERSION:-}"
 if [[ -z "$waterline_version" && -n "$waterline_pin" ]]; then
   waterline_version="$(version_from_pin "$waterline_pin")"
 fi
-waterline_version="$(stable_version DURABLE_WORKFLOW_WATERLINE_VERSION \
+waterline_version="$(stable_version waterline DURABLE_WORKFLOW_WATERLINE_VERSION \
   "${waterline_version:-${tuple[waterline]}}")"
 waterline_pin="${waterline_pin:-durable-workflow/waterline:${waterline_version}}"
 
