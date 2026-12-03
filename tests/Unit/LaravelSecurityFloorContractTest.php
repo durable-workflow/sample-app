@@ -8,10 +8,11 @@ use PHPUnit\Framework\TestCase;
 
 final class LaravelSecurityFloorContractTest extends TestCase
 {
-    // Covers the concurrency and signed-URL advisories published in November 2026.
+    // Covers the concurrency and signed-URL advisories published in November 2026,
+    // and GHSA-cq3g-fj94-c8p3 (empty array key validation bypass, fixed in 12.73.0 and 13.43.0).
     private const APPLICATION_FLOORS = [
-        '.' => '13.41.0',
-        'microservice' => '12.72.0',
+        '.' => '13.43.0',
+        'microservice' => '12.73.0',
     ];
 
     public function test_application_constraints_exclude_affected_framework_versions(): void

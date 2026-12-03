@@ -15,7 +15,7 @@
         "durable-workflow/waterline": "^2.18.1",
         "durable-workflow/workflow": "^2.29.0",
         "laravel/ai": "^0.6.0",
-        "laravel/framework": "^13.41.0",
+        "laravel/framework": "^13.43.0",
         "laravel/mcp": "^0.6.0",
         "laravel/tinker": "^3.0"
     },
