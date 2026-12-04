@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "156ca54eda79120193a60908a5dad47c",
+    "content-hash": "044d8037002ad5b18cb1322aabd40b1b",
     "packages": [
         {
             "name": "apache/avro",
@@ -66,7 +66,8 @@
                 "issues": "https://issues.apache.org/jira/browse/AVRO",
                 "source": "https://github.com/apache/avro/tree/release-1.12.2"
             },
-            "time": "2026-08-07T12:56:37+00:00"
+            "time": "2026-08-07T12:56:37+00:00",
+            "published-time": "2026-08-20T00:45:19+00:00"
         },
         {
             "name": "aws/aws-crt-php",
@@ -350,7 +351,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-06T14:11:38+00:00"
+            "time": "2026-09-06T14:11:38+00:00",
+            "published-time": "2026-09-06T14:15:00+00:00"
         },
         {
             "name": "dflydev/dot-access-data",
@@ -727,16 +729,16 @@
         },
         {
             "name": "durable-workflow/sdk",
-            "version": "3.19.0",
+            "version": "3.46.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/durable-workflow/sdk-php.git",
-                "reference": "15e2daa51e3afc61eb243696109ad18059ecd65d"
+                "reference": "7ef996774dd8933c071bc395b87c966894dacf26"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/durable-workflow/sdk-php/zipball/15e2daa51e3afc61eb243696109ad18059ecd65d",
-                "reference": "15e2daa51e3afc61eb243696109ad18059ecd65d",
+                "url": "https://api.github.com/repos/durable-workflow/sdk-php/zipball/7ef996774dd8933c071bc395b87c966894dacf26",
+                "reference": "7ef996774dd8933c071bc395b87c966894dacf26",
                 "shasum": ""
             },
             "require": {
@@ -768,7 +770,8 @@
             },
             "suggest": {
                 "ext-pcntl": "Required by framework console workers for graceful SIGINT and SIGTERM handling.",
-                "laravel/framework": "Enables the auto-discovered service-mode bridge on Laravel 12.72.0 or 13.41.0 and later releases of each major (the patched November 2026 security minimums).",
+                "ext-sodium": "Required to use opt-in ProtectedValue v1 payload protection.",
+                "laravel/framework": "Enables the auto-discovered service-mode bridge on Laravel 12.74.0 or 13.43.0 and later releases of each major (the patched security minimums).",
                 "open-telemetry/api": "Optional worker tracing with the application's provider; supports API 1.10.1 and later in the 1.x line.",
                 "symfony/console": "Required with symfony/framework-bundle to run the Symfony 6.4, 7, and 8 worker command.",
                 "symfony/framework-bundle": "Enables the Symfony 6.4, 7, and 8 service-mode bundle."
@@ -785,10 +788,10 @@
                 },
                 "durable-workflow": {
                     "frameworks": {
-                        "laravel": "^12.72.0|^13.41.0",
+                        "laravel": "^12.74.0|^13.43.0",
                         "symfony": "^6.4|^7.0|^8.0"
                     },
-                    "product-train": "3.19.0",
+                    "product-train": "3.46.1",
                     "payload-codecs": [
                         "avro"
                     ],
@@ -858,20 +861,21 @@
                 "issues": "https://github.com/durable-workflow/sdk-php/issues",
                 "source": "https://github.com/durable-workflow/sdk-php"
             },
-            "time": "2026-11-17T21:42:06+00:00"
+            "time": "2026-12-03T19:36:18+00:00",
+            "published-time": "2026-12-03T19:44:49+00:00"
         },
         {
             "name": "durable-workflow/waterline",
-            "version": "2.18.1",
+            "version": "2.25.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/durable-workflow/waterline.git",
-                "reference": "cfde350bbcfb83dbe3772ea4fe57d55326d0fdb3"
+                "reference": "db999f69c00f650fd16536f1a98595acc5a4acf5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/durable-workflow/waterline/zipball/cfde350bbcfb83dbe3772ea4fe57d55326d0fdb3",
-                "reference": "cfde350bbcfb83dbe3772ea4fe57d55326d0fdb3",
+                "url": "https://api.github.com/repos/durable-workflow/waterline/zipball/db999f69c00f650fd16536f1a98595acc5a4acf5",
+                "reference": "db999f69c00f650fd16536f1a98595acc5a4acf5",
                 "shasum": ""
             },
             "require": {
@@ -882,7 +886,7 @@
                 "laravel-workflow/waterline": "self.version"
             },
             "require-dev": {
-                "durable-workflow/sdk": "3.16.0",
+                "durable-workflow/sdk": "3.35.0",
                 "durable-workflow/workflow": "2.27.0",
                 "fakerphp/faker": "^1.9.1",
                 "mockery/mockery": "^1.4.4",
@@ -905,10 +909,10 @@
                     ]
                 },
                 "branch-alias": {
-                    "dev-main": "2.18.x-dev"
+                    "dev-main": "2.20.x-dev"
                 },
                 "durable-workflow": {
-                    "product-train": "2.18.1",
+                    "product-train": "2.25.4",
                     "service-capacity-evidence": {
                         "schema": "durable-workflow.v2.namespace-capacity-evidence",
                         "schema-version": 1,
@@ -938,27 +942,28 @@
             "description": "Operational UI for Durable Workflow across embedded and service-mode deployments.",
             "support": {
                 "issues": "https://github.com/durable-workflow/waterline/issues",
-                "source": "https://github.com/durable-workflow/waterline/tree/2.18.1"
+                "source": "https://github.com/durable-workflow/waterline/tree/2.25.4"
             },
-            "time": "2026-11-17T03:11:53+00:00"
+            "time": "2026-12-03T02:22:37+00:00",
+            "published-time": "2026-12-03T04:04:41+00:00"
         },
         {
             "name": "durable-workflow/workflow",
-            "version": "2.39.1",
+            "version": "2.48.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/durable-workflow/workflow.git",
-                "reference": "f6fc0a2b0a30393a1013fcd8d5ac37fed17c8d9a"
+                "reference": "8aca5d97874f8ef79f6e2d096a7b8a04e96f83b8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/durable-workflow/workflow/zipball/f6fc0a2b0a30393a1013fcd8d5ac37fed17c8d9a",
-                "reference": "f6fc0a2b0a30393a1013fcd8d5ac37fed17c8d9a",
+                "url": "https://api.github.com/repos/durable-workflow/workflow/zipball/8aca5d97874f8ef79f6e2d096a7b8a04e96f83b8",
+                "reference": "8aca5d97874f8ef79f6e2d096a7b8a04e96f83b8",
                 "shasum": ""
             },
             "require": {
                 "apache/avro": "^1.12",
-                "laravel/framework": "^12.72.0|^13.41.0",
+                "laravel/framework": "^12.74.0|^13.43.0",
                 "php": "^8.2",
                 "react/promise": "^2.9|^3.0",
                 "symfony/yaml": "^6.0|^7.0|^8.0"
@@ -994,7 +999,7 @@
                     "dev-main": "2.0.x-dev"
                 },
                 "durable-workflow": {
-                    "product-train": "2.39.1",
+                    "product-train": "2.48.4",
                     "laravel-embedded-upgrade-contract": "resources/laravel-embedded-upgrade-contract.json",
                     "laravel-dependency-security-policy": "resources/laravel-dependency-security-policy.json"
                 }
@@ -1021,9 +1026,10 @@
             "description": "Embedded durable workflow runtime and orchestration engine for Laravel applications.",
             "support": {
                 "issues": "https://github.com/durable-workflow/workflow/issues",
-                "source": "https://github.com/durable-workflow/workflow/tree/2.39.1"
+                "source": "https://github.com/durable-workflow/workflow/tree/2.48.4"
             },
-            "time": "2026-11-24T08:47:11+00:00"
+            "time": "2026-12-03T20:48:03+00:00",
+            "published-time": "2026-12-03T20:53:48+00:00"
         },
         {
             "name": "egulias/email-validator",
@@ -1351,7 +1357,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-25T21:35:21+00:00"
+            "time": "2026-10-25T21:35:21+00:00",
+            "published-time": "2026-10-25T21:37:23+00:00"
         },
         {
             "name": "guzzlehttp/promises",
@@ -1435,7 +1442,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-18T12:46:59+00:00"
+            "time": "2026-10-18T12:46:59+00:00",
+            "published-time": "2026-10-18T12:47:39+00:00"
         },
         {
             "name": "guzzlehttp/psr7",
@@ -1554,7 +1562,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-17T23:49:46+00:00"
+            "time": "2026-10-17T23:49:46+00:00",
+            "published-time": "2026-10-17T23:51:00+00:00"
         },
         {
             "name": "guzzlehttp/uri-template",
@@ -3036,7 +3045,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-25T14:32:48+00:00"
+            "time": "2026-10-25T14:32:48+00:00",
+            "published-time": "2026-10-25T14:41:05+00:00"
         },
         {
             "name": "nette/schema",
@@ -3398,7 +3408,8 @@
                 "issues": "https://github.com/pear/HTTP_Request2/issues",
                 "source": "https://github.com/pear/HTTP_Request2"
             },
-            "time": "2026-09-04T10:44:42+00:00"
+            "time": "2026-09-04T10:44:42+00:00",
+            "published-time": "2026-09-04T10:45:33+00:00"
         },
         {
             "name": "pear/net_url2",
@@ -3466,7 +3477,8 @@
                 "issues": "https://pear.php.net/bugs/search.php?cmd=display&package_name[]=Net_URL2",
                 "source": "https://github.com/pear/Net_URL2"
             },
-            "time": "2025-03-24T08:03:00+00:00"
+            "time": "2025-03-24T08:03:00+00:00",
+            "published-time": "2025-03-26T10:43:16+00:00"
         },
         {
             "name": "pear/pear_exception",
@@ -3525,7 +3537,8 @@
                 "issues": "http://pear.php.net/bugs/search.php?cmd=display&package_name[]=PEAR_Exception",
                 "source": "https://github.com/pear/PEAR_Exception"
             },
-            "time": "2021-03-21T15:43:46+00:00"
+            "time": "2021-03-21T15:43:46+00:00",
+            "published-time": "2021-03-21T15:44:58+00:00"
         },
         {
             "name": "phpoption/phpoption",
@@ -3648,7 +3661,8 @@
                 "issues": "https://github.com/php-fig/clock/issues",
                 "source": "https://github.com/php-fig/clock/tree/1.0.0"
             },
-            "time": "2022-11-25T14:36:26+00:00"
+            "time": "2022-11-25T14:36:26+00:00",
+            "published-time": "2022-11-25T14:59:22+00:00"
         },
         {
             "name": "psr/container",
@@ -3701,7 +3715,8 @@
                 "issues": "https://github.com/php-fig/container/issues",
                 "source": "https://github.com/php-fig/container/tree/2.0.2"
             },
-            "time": "2021-11-05T16:47:00+00:00"
+            "time": "2021-11-05T16:47:00+00:00",
+            "published-time": "2021-11-05T16:53:27+00:00"
         },
         {
             "name": "psr/event-dispatcher",
@@ -3751,7 +3766,8 @@
                 "issues": "https://github.com/php-fig/event-dispatcher/issues",
                 "source": "https://github.com/php-fig/event-dispatcher/tree/1.0.0"
             },
-            "time": "2019-01-08T18:20:26+00:00"
+            "time": "2019-01-08T18:20:26+00:00",
+            "published-time": "2019-03-25T15:31:44+00:00"
         },
         {
             "name": "psr/http-client",
@@ -3803,7 +3819,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-client"
             },
-            "time": "2023-09-23T14:17:50+00:00"
+            "time": "2023-09-23T14:17:50+00:00",
+            "published-time": "2023-09-23T14:18:12+00:00"
         },
         {
             "name": "psr/http-factory",
@@ -3858,7 +3875,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-factory"
             },
-            "time": "2024-04-15T12:06:14+00:00"
+            "time": "2024-04-15T12:06:14+00:00",
+            "published-time": "2024-05-10T07:32:19+00:00"
         },
         {
             "name": "psr/http-message",
@@ -3911,7 +3929,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-message/tree/2.0"
             },
-            "time": "2023-04-04T09:54:51+00:00"
+            "time": "2023-04-04T09:54:51+00:00",
+            "published-time": "2023-04-04T09:55:35+00:00"
         },
         {
             "name": "psr/log",
@@ -3961,7 +3980,8 @@
             "support": {
                 "source": "https://github.com/php-fig/log/tree/3.0.2"
             },
-            "time": "2024-09-11T13:17:53+00:00"
+            "time": "2024-09-11T13:17:53+00:00",
+            "published-time": "2024-09-11T13:21:14+00:00"
         },
         {
             "name": "psr/simple-cache",
@@ -4135,7 +4155,8 @@
                 "issues": "https://github.com/ralouphie/getallheaders/issues",
                 "source": "https://github.com/ralouphie/getallheaders/tree/develop"
             },
-            "time": "2019-03-08T08:55:37+00:00"
+            "time": "2019-03-08T08:55:37+00:00",
+            "published-time": "2019-03-08T09:01:32+00:00"
         },
         {
             "name": "ramsey/collection",
@@ -4362,7 +4383,8 @@
                     "type": "open_collective"
                 }
             ],
-            "time": "2025-08-19T18:57:03+00:00"
+            "time": "2025-08-19T18:57:03+00:00",
+            "published-time": "2025-08-19T19:13:36+00:00"
         },
         {
             "name": "symfony/clock",
@@ -4439,7 +4461,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-12T14:32:04+00:00"
+            "time": "2026-10-12T14:32:04+00:00",
+            "published-time": "2026-10-14T06:48:32+00:00"
         },
         {
             "name": "symfony/console",
@@ -4679,7 +4702,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-16T14:15:10+00:00"
+            "time": "2026-09-16T14:15:10+00:00",
+            "published-time": "2026-11-04T11:25:34+00:00"
         },
         {
             "name": "symfony/error-handler",
@@ -4926,7 +4950,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-16T14:15:10+00:00"
+            "time": "2026-09-16T14:15:10+00:00",
+            "published-time": "2026-11-04T11:25:36+00:00"
         },
         {
             "name": "symfony/filesystem",
@@ -5505,7 +5530,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-04-10T16:19:22+00:00"
+            "time": "2026-04-10T16:19:22+00:00",
+            "published-time": "2026-04-26T14:44:50+00:00"
         },
         {
             "name": "symfony/polyfill-intl-grapheme",
@@ -5844,7 +5870,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-28T09:35:49+00:00"
+            "time": "2026-10-28T09:35:49+00:00",
+            "published-time": "2026-10-28T10:07:45+00:00"
         },
         {
             "name": "symfony/polyfill-php80",
@@ -5928,7 +5955,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-25T15:50:05+00:00"
+            "time": "2026-09-25T15:50:05+00:00",
+            "published-time": "2026-09-30T10:23:35+00:00"
         },
         {
             "name": "symfony/polyfill-php84",
@@ -6251,7 +6279,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-08-07T13:08:13+00:00"
+            "time": "2026-08-07T13:08:13+00:00",
+            "published-time": "2026-08-24T11:45:15+00:00"
         },
         {
             "name": "symfony/polyfill-uuid",
@@ -6566,7 +6595,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-20T17:38:25+00:00"
+            "time": "2026-10-20T17:38:25+00:00",
+            "published-time": "2026-11-04T11:25:33+00:00"
         },
         {
             "name": "symfony/string",
@@ -6749,7 +6779,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-01T22:27:46+00:00"
+            "time": "2026-11-01T22:27:46+00:00",
+            "published-time": "2026-11-04T11:31:54+00:00"
         },
         {
             "name": "symfony/translation-contracts",
@@ -6831,7 +6862,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-03T08:17:19+00:00"
+            "time": "2026-10-03T08:17:19+00:00",
+            "published-time": "2026-11-04T11:25:31+00:00"
         },
         {
             "name": "symfony/uid",
@@ -7072,7 +7104,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-04T08:39:20+00:00"
+            "time": "2026-11-04T08:39:20+00:00",
+            "published-time": "2026-11-04T11:31:03+00:00"
         },
         {
             "name": "tijsverkoyen/css-to-inline-styles",
@@ -9690,5 +9723,5 @@
         "php": "^8.4"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

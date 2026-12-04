@@ -5,8 +5,8 @@
 # resolves the lock files and compiles nothing.
 set -euo pipefail
 
-if [[ $# -ne 1 || ! "$1" =~ ^4\.[0-9]+\.[0-9]+$ ]]; then
-  printf 'Usage: %s <stable 4.x durable-workflow crate version>\n' "${0##*/}" >&2
+if [[ $# -ne 1 || ! "$1" =~ ^[45]\.[0-9]+\.[0-9]+$ ]]; then
+  printf 'Usage: %s <stable 4.x or 5.x durable-workflow crate version>\n' "${0##*/}" >&2
   exit 2
 fi
 version="$1"
