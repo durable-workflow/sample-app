@@ -65,15 +65,15 @@ are accepted.
 
 Before reusing a database from an older Server, stop every Server process and
 back up the database and external payload storage. Follow the selected release's
-[upgrade notes](https://github.com/durable-workflow/server/blob/3.31.2/docs/releases/3.31.2.md#upgrade-from-3300)
-and the [native schema-upgrade procedure](https://github.com/durable-workflow/server/blob/3.31.2/rust/README.md#native-schema-upgrades).
+[3.35.1 backup and upgrade notes](https://github.com/durable-workflow/server/blob/3.35.1/docs/releases/3.35.1.md)
+and the [native schema-upgrade procedure](https://github.com/durable-workflow/server/blob/3.35.1/rust/README.md#native-schema-upgrades).
 Run `schema-upgrade` before starting the new image when the schema changes.
 Rolling back across a schema upgrade requires restoring the backup. For a clean
 example install alongside the existing data, use a separate Compose project.
 
-Workflow 2.29.0 adds additive application migrations. After updating an existing
-checkout, run `composer install` and then `php artisan migrate` in the root app
-and in `microservice/` before starting its workers.
+After updating an existing checkout, run `composer install` and then
+`php artisan migrate` in the root app and in `microservice/` before starting
+workers. Workflow 2.48.4 adds the `workflow_task_turn_inputs` table.
 
 When upgrading an existing task queue, stop its older workers and restart with
 the tuple's SDKs. The selected Server settles open activities and timers when
@@ -87,7 +87,7 @@ are recorded, keep every worker on SDK 2.14.1 or newer. Older versions cannot
 replay those waits. See the [Python SDK compatibility notes](https://github.com/durable-workflow/sdk-python/blob/2.14.1/CHANGELOG.md)
 for the remaining limits on legacy histories and predicate identity.
 
-Rust SDK 4.11.2 preserves the original deadline of standalone condition waits
+Rust SDK 5.6.0 preserves the original deadline of standalone condition waits
 after signals that leave the predicate false. Once a history records a reopened
 wait with a shorter timeout, keep that run on fixed workers. SDK 4.11.1 and
 earlier refuse that history. See the [Rust SDK compatibility notes](https://github.com/durable-workflow/sdk-rust/blob/4.11.2/CHANGELOG.md).
