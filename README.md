@@ -225,12 +225,9 @@ scripts/playground down rust
 
 ### Managed runtime
 
-#### PHP on Cloud
+#### PHP against an existing Server
 
-The same authored project can run against Durable Workflow Cloud or another
-existing runtime, without starting a local Server or Waterline. Use the exact
-runtime URL and namespace shown by Cloud; do not append `/api`. Supply the
-runtime worker and client SDK credentials, not a Cloud control-plane API key:
+Run the same project against an existing Server. Pass its base URL and namespace, with separate worker and client credentials as needed.
 
 ```bash
 export DURABLE_WORKFLOW_WORKER_TOKEN='<worker credential>'
@@ -339,7 +336,6 @@ npm run build
 - [PHP SDK](https://php.durable-workflow.com/)
 - [Python SDK](https://python.durable-workflow.com/)
 - [Rust SDK](https://rust.durable-workflow.com/)
-- [Durable Workflow Cloud](https://cloud.durable-workflow.com/)
 
 The Laravel 12 / Durable Workflow 1.x sample remains available on the
 [`Laravel-12` branch](https://github.com/durable-workflow/sample-app/tree/Laravel-12).
