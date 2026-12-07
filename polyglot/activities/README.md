@@ -95,7 +95,7 @@ activity has one 120-second budget and two attempts with a two-second backoff.
 The four retry, worker loss, total deadline and exhaustion cases send no
 application heartbeats.
 
-## Go preview retry and worker loss
+## Go preview activity recovery
 
 Run the Go preview cases against the same published Server and PHP, Python
 and Rust versions. Each peer runs as both workflow and activity worker.
@@ -107,11 +107,12 @@ scripts/sdk-activity-recovery.sh --go-preview --result-dir /tmp/go-activity-reco
 ```
 
 The fixture builds the Go module pinned by the Sample App playground. The
-twelve cases cover an ordinary retryable failure and a real worker replacement
-in each direction. Verify both attempt IDs, recovery of the original activity
-execution and deadline, and exactly one completion from attempt two. This
-preview suite covers those two scenarios. The PHP, Python and Rust suite also
-covers deadline exhaustion, progress heartbeats and obsolete reports.
+24 cases cover an ordinary retryable failure, real worker replacement, expiry
+at the original total deadline and exhaustion after two retryable failures.
+Verify distinct attempt IDs and the original activity execution and deadline.
+Success cases complete once from attempt two. Terminal cases retain one
+workflow failure carrying the actual activity diagnostic. The PHP, Python
+and Rust suite also covers progress heartbeats and obsolete reports.
 
 ## Application progress and heartbeat timeout
 

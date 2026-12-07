@@ -6,7 +6,7 @@ if [[ "${1:-}" == --help ]]; then
     'Runs retry, activity-worker SIGKILL, total deadline expiry, retry exhaustion and application progress heartbeats in all nine PHP/Python/Rust SDK directions.' \
     'Requires Docker Compose and exact assignments from scripts/resolve-current-artifacts.sh.' \
     '--external-effects runs all nine directions through a separate idempotent downstream service and actual activity worker SIGKILL.' \
-    '--go-preview runs retry and worker-loss in both directions between Go and PHP, Python, and Rust.' \
+    '--go-preview runs retry, worker loss, total deadline and retry exhaustion in both directions between Go and PHP, Python, and Rust.' \
     'SDK_ACTIVITY_RECOVERY_COMPOSE_PROJECT_NAME selects an isolated project. All task resources are removed.'
   exit 0
 fi
@@ -46,7 +46,7 @@ elif $go_preview; then
     exit 2
   fi
   directions=(go:php php:go go:python python:go go:rust rust:go)
-  scenarios=(retry worker-loss)
+  scenarios=(retry worker-loss total-deadline retry-exhaustion)
 fi
 compose=(docker compose --project-directory "$repo_root/polyglot" -f "$repo_root/polyglot/docker-compose.yml" \
   -f "$repo_root/polyglot/docker-compose.activity-recovery.yml")
@@ -176,12 +176,14 @@ for direction in "${directions[@]}"; do
     if [[ "$scenario" == total-deadline || "$scenario" == retry-exhaustion ]]; then
       if [[ "$scenario" == retry-exhaustion ]]; then observer release; fi
       observer terminal
-      ACTIVITY_RECOVERY_CLAIM="$(jq -c .claim "$result_dir/proof/$ACTIVITY_RECOVERY_CASE.second.json")"
-      export ACTIVITY_RECOVERY_CLAIM
-      "${compose[@]}" run --rm --no-deps --user "$ACTIVITY_RECOVERY_UID:$ACTIVITY_RECOVERY_GID" -T \
-        -e ACTIVITY_RECOVERY_MODE=stale -e ACTIVITY_RECOVERY_CLAIM recovery-workflow-rust \
-        > "$result_dir/proof/$ACTIVITY_RECOVERY_CASE.terminal-stale.json"
-      observer terminal-stale
+      if ! $go_preview; then
+        ACTIVITY_RECOVERY_CLAIM="$(jq -c .claim "$result_dir/proof/$ACTIVITY_RECOVERY_CASE.second.json")"
+        export ACTIVITY_RECOVERY_CLAIM
+        "${compose[@]}" run --rm --no-deps --user "$ACTIVITY_RECOVERY_UID:$ACTIVITY_RECOVERY_GID" -T \
+          -e ACTIVITY_RECOVERY_MODE=stale -e ACTIVITY_RECOVERY_CLAIM recovery-workflow-rust \
+          > "$result_dir/proof/$ACTIVITY_RECOVERY_CASE.terminal-stale.json"
+        observer terminal-stale
+      fi
       observer release
     else
       observer release
