@@ -16,6 +16,8 @@ go_preview=false
 case "${1:-}" in
   --external-effects) external_effects=true; shift ;;
   --go-preview) go_preview=true; shift ;;
+  ""|--result-dir) ;;
+  *) printf 'Unknown activity recovery option: %s\n' "$1" >&2; exit 2 ;;
 esac
 if [[ "${1:-}" == --result-dir && $# == 2 ]]; then result_dir="$2"; elif [[ $# != 0 ]]; then exit 2; fi
 if [[ -z "$result_dir" ]]; then result_dir="$(mktemp -d "${TMPDIR:-/tmp}/dw-sdk-activity-recovery.XXXXXX")"; fi
