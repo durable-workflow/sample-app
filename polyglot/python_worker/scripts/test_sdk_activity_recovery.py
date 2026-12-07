@@ -25,11 +25,13 @@ class RecoveryCoverageTest(unittest.TestCase):
     def test_complete_recovery_matrix(self):
         verify_results(self.results)
 
-    def test_go_preview_requires_both_directions_and_both_scenarios(self):
+    def test_go_preview_requires_both_directions_and_all_four_scenarios(self):
         directions = (("go", "php"), ("php", "go"), ("go", "python"), ("python", "go"),
                       ("go", "rust"), ("rust", "go"))
-        rows = [{"workflow_runtime": w, "activity_runtime": a, "scenario": scenario}
-                for w, a in directions for scenario in ("retry", "worker-loss")]
+        rows = [{"workflow_runtime": w, "activity_runtime": a, "scenario": scenario,
+                 "first_claim": {"lease_owner": a}, "second_claim": {"lease_owner": a}}
+                for w, a in directions
+                for scenario in ("retry", "worker-loss", "total-deadline", "retry-exhaustion")]
         verify_results(rows, GO_PREVIEW_SCENARIOS, GO_PREVIEW_DIRECTIONS)
         for incomplete in (rows[:-1], rows[:-1] + rows[:1]):
             with self.assertRaisesRegex(RuntimeError, "Missing or duplicate"):

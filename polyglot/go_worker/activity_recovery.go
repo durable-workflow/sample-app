@@ -51,18 +51,34 @@ func runWorkflow(ctx workflow.Context, input recoveryRequest) (workflowResult, e
 	default:
 		return workflowResult{}, errors.New("unsupported peer activity runtime")
 	}
+	attemptTimeout, totalTimeout := 20*time.Second, 120*time.Second
+	if input.Scenario == "total-deadline" {
+		attemptTimeout, totalTimeout = 30*time.Second, 30*time.Second
+	}
 	ref := dw.Activity[recoveryRequest, claimReceipt](activityPrefix + input.ActivityRuntime + ".work")
 	result, err := workflow.CallActivityWithOptions(ctx, ref, input, workflow.ActivityOptions{
 		TaskQueue:              "activity-recovery-activity-" + input.ActivityRuntime,
-		StartToCloseTimeout:    20 * time.Second,
-		ScheduleToCloseTimeout: 120 * time.Second,
+		StartToCloseTimeout:    attemptTimeout,
+		ScheduleToCloseTimeout: totalTimeout,
 		RetryPolicy:            &workflow.ActivityRetryPolicy{MaxAttempts: 2, Backoff: []time.Duration{2 * time.Second}},
 	})
+	var failure *dw.ActivityError
+	if errors.As(err, &failure) && failure.TimeoutKind == "schedule_to_close" && failure.TimeoutMessage != "" {
+		return workflowResult{}, &dw.ApplicationError{
+			Type: "activity.schedule_to_close", Message: failure.TimeoutMessage,
+			NonRetryable: true, Cause: err,
+		}
+	}
 	return workflowResult{Runtime: "go", Activity: result}, err
 }
 
 func supportedScenario(scenario string) bool {
-	return scenario == "retry" || scenario == "worker-loss"
+	switch scenario {
+	case "retry", "worker-loss", "total-deadline", "retry-exhaustion":
+		return true
+	default:
+		return false
+	}
 }
 
 func installedSDK() (string, error) {
@@ -101,7 +117,11 @@ func activity(ctx context.Context, input recoveryRequest) (claimReceipt, error) 
 	}
 	directory := os.Getenv("ACTIVITY_RECOVERY_PROOF")
 	path := filepath.Join(directory, fmt.Sprintf("%s.attempt-%d.json", input.CaseID, info.AttemptNumber))
-	if err := os.WriteFile(path, wire, 0600); err != nil {
+	temporary := path + ".pending"
+	if err := os.WriteFile(temporary, wire, 0600); err != nil {
+		return claimReceipt{}, err
+	}
+	if err := os.Rename(temporary, path); err != nil {
 		return claimReceipt{}, err
 	}
 	if info.AttemptNumber == 1 {
@@ -116,6 +136,9 @@ func activity(ctx context.Context, input recoveryRequest) (claimReceipt, error) 
 	}
 	if err := waitForRelease(ctx, filepath.Join(directory, input.CaseID+".release")); err != nil {
 		return claimReceipt{}, err
+	}
+	if input.Scenario == "retry-exhaustion" {
+		return claimReceipt{}, errors.New("injected second-attempt failure")
 	}
 	return receipt, nil
 }

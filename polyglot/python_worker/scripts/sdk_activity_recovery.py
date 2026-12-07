@@ -14,7 +14,7 @@ from durable_workflow import Client, serializer
 
 DIRECTIONS = {(workflow, activity) for workflow in ("php", "python", "rust") for activity in ("php", "python", "rust")}
 SCENARIOS = {"retry", "worker-loss", "total-deadline", "retry-exhaustion", "progress-heartbeat"}
-GO_PREVIEW_SCENARIOS = {"retry", "worker-loss"}
+GO_PREVIEW_SCENARIOS = {"retry", "worker-loss", "total-deadline", "retry-exhaustion"}
 GO_PREVIEW_DIRECTIONS = {(w, a) for peer in ("php", "python", "rust")
                          for w, a in (("go", peer), (peer, "go"))}
 SUITES = {
@@ -239,7 +239,7 @@ def verify_results(results, scenarios=SCENARIOS, directions=DIRECTIONS):
     by_case = {(row["workflow_runtime"], row["activity_runtime"], row["scenario"]): row for row in results}
     if not FAILURE_SCENARIOS <= scenarios:
         return
-    for w, a in DIRECTIONS:
+    for w, a in directions:
         require(by_case[w, a, "total-deadline"]["second_claim"]["lease_owner"]
                 == by_case[w, a, "retry-exhaustion"]["first_claim"]["lease_owner"],
                 "The activity worker did not keep its identity when taking the next task after deadline expiry.")
@@ -378,8 +378,13 @@ async def main(phase):
             save(f".{phase}.observation.json", {"history": history, "run_status": run.status})
             require(run.run_id == record["run_id"] and run.status == "failed", "Original run did not fail.")
             execution_id = verify_terminal_failure(history, record, first, second)
+            report = {**record, "outcome": "pass", "activity_execution_id": execution_id,
+                      "original_total_deadline": first["status"]["deadlines"]["schedule_to_close"],
+                      "first_claim": first["claim"], "second_claim": second["claim"], "history": history}
             if phase == "terminal":
                 save(".terminal.json", {"history": history})
+                if suite == "go-preview":
+                    save(".result.json", report)
                 emit({**record, "checkpoint": "terminal", "run_status": run.status})
                 return
             rejection = read(".terminal-stale.json")
@@ -396,11 +401,8 @@ async def main(phase):
                     and status.get("activity_status") == "failed" and status.get("attempt_status") == "failed"
                     and status.get("deadlines", {}).get("schedule_to_close") == first["status"]["deadlines"]["schedule_to_close"],
                     "Closed attempt retained authority or changed the original total deadline.")
-            report = {**record, "outcome": "pass", "activity_execution_id": execution_id,
-                      "original_total_deadline": first["status"]["deadlines"]["schedule_to_close"],
-                      "first_claim": first["claim"], "second_claim": second["claim"],
-                      "stale_rejection": read(".stale-check.json")["rejection"],
-                      "terminal_rejection": rejection, "terminal_status": status, "history": history}
+            report.update(stale_rejection=read(".stale-check.json")["rejection"],
+                          terminal_rejection=rejection, terminal_status=status)
             save(".result.json", report)
             emit(report)
             return
