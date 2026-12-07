@@ -1,10 +1,13 @@
 import copy
 import datetime as dt
+import hashlib
 import importlib.util
 import json
 import pathlib
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 DIRECTORY = pathlib.Path(__file__).resolve().parents[2] / "scripts/ci"
 RUST_SDK = "pkg:cargo/durable-workflow@" + json.loads(
@@ -210,12 +213,39 @@ class CargoInventoryTests(unittest.TestCase):
                     self.verify()
 
     def test_source_lock_includes_the_published_sdk_and_declared_direct_dependencies(self):
-        expected, digest = SCAN.expected_cargo_inventory()
+        revision = subprocess.check_output(["git", "-C", str(DIRECTORY.parents[1]), "rev-parse", "HEAD"], text=True).strip()
+        expected, digest = SCAN.expected_cargo_inventory(revision)
         self.assertIn(RUST_SDK, expected)
         self.assertIn("pkg:cargo/serde_json@1.0.150", expected)
         self.assertIn("pkg:cargo/tokio@1.47.1", expected)
         self.assertNotIn("pkg:cargo/durable-workflow-sample-playground@0.1.0", expected)
         self.assertRegex(digest, r"^[a-f0-9]{64}$")
+
+    def test_rescan_uses_the_attested_lock_after_the_checkout_advances(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            git = ["git", "-C", directory, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
+                   "-c", "commit.gpgsign=false"]
+            subprocess.run(git + ["init", "--quiet"], check=True)
+            lock = root / "playground/templates/rust/Cargo.lock"
+            lock.parent.mkdir(parents=True)
+            script_directory = root / "scripts/ci"
+            script_directory.mkdir(parents=True)
+            published_lock = b'[[package]]\nname = "demo"\nversion = "1.0"\nsource = "registry+fixture"\n'
+            lock.write_bytes(published_lock)
+            subprocess.run(git + ["add", str(lock)], check=True)
+            subprocess.run(git + ["commit", "--quiet", "-m", "Published"], check=True)
+            published = subprocess.check_output(git + ["rev-parse", "HEAD"], text=True).strip()
+
+            lock.write_bytes(published_lock.replace(b"1.0", b"2.0"))
+            subprocess.run(git + ["commit", "--quiet", "-am", "New lock"], check=True)
+            unrelated = subprocess.check_output(git + ["commit-tree", "HEAD^{tree}", "-m", "Unrelated"], text=True).strip()
+
+            with mock.patch.object(SCAN, "DIRECTORY", script_directory):
+                self.assertEqual(SCAN.expected_cargo_inventory(published),
+                                 ({"pkg:cargo/demo@1.0"}, hashlib.sha256(published_lock).hexdigest()))
+                with self.assertRaisesRegex(ValueError, "checked-out history"):
+                    SCAN.expected_cargo_inventory(unrelated)
 
 
 class DebianSourceIdentityTests(unittest.TestCase):
