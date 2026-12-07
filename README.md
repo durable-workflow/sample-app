@@ -183,7 +183,7 @@ and at most two Cargo jobs. Preparation has a five-minute limit and reports
 build errors separately; the worker then has its own 60-second registration
 window. This also applies when you connect to an existing Server.
 
-The Go preview uses `go.durable-workflow.com/sdk@v0.2.0` and requires Go 1.26
+The Go preview uses `go.durable-workflow.com/sdk@v0.19.0` and requires Go 1.26
 or newer. The runner builds the caller-owned worker and client from their
 checked-in module checksums, uses the same isolated Server and Waterline
 as the other SDKs, and records the Go module version in the run evidence.
