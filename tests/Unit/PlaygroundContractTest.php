@@ -65,7 +65,7 @@ final class PlaygroundContractTest extends TestCase
         }
 
         $this->assertSame('preview', $contract['scenarios']['go']['release_status'] ?? null);
-        $this->assertSame('go.durable-workflow.com/sdk@v0.2.0', $contract['scenarios']['go']['sdk_module'] ?? null);
+        $this->assertSame('go.durable-workflow.com/sdk@v0.19.0', $contract['scenarios']['go']['sdk_module'] ?? null);
         $this->assertSame('laravel-bridge', $contract['scenarios']['php']['integration'] ?? null);
         $phpWorker = file_get_contents($this->path('playground/templates/php/worker.php')) ?: '';
         $this->assertStringContainsString('ProcessCredentialResolver::workerClient', $phpWorker);
