@@ -29,9 +29,14 @@ def purl_key(value):
     return unquote(value.split("?", 1)[0].split("#", 1)[0])
 
 
-def expected_cargo_inventory():
-    lock_path = DIRECTORY.parents[1] / "playground/templates/rust/Cargo.lock"
-    raw = lock_path.read_bytes()
+def expected_cargo_inventory(revision):
+    if not re.fullmatch(r"[a-f0-9]{40}", revision):
+        raise ValueError("Cargo inventory requires an exact source revision")
+    git = ["git", "-C", str(DIRECTORY.parents[1])]
+    ancestor = subprocess.run(git + ["merge-base", "--is-ancestor", revision, "HEAD"], capture_output=True)
+    if ancestor.returncode:
+        raise ValueError("Attested source revision is missing from checked-out history")
+    raw = subprocess.check_output(git + ["cat-file", "blob", f"{revision}:playground/templates/rust/Cargo.lock"])
     packages = tomllib.loads(raw.decode())["package"]
     return {"pkg:cargo/" + package["name"] + "@" + package["version"]
             for package in packages if package.get("source")}, hashlib.sha256(raw).hexdigest()
@@ -266,8 +271,11 @@ def scan(images, output, policy, expected_revision=None, cache_directory=None, t
                 platform_inputs[key] = spdx
                 identities.append(dict(identity, repository=repository))
 
+        revisions = {identity["revision"] for identity in identities}
+        if len(revisions) != 1:
+            raise ValueError("Public platform source revisions disagree")
+        expected_cargo, cargo_lock_digest = expected_cargo_inventory(revisions.pop())
         summaries = []
-        expected_cargo, cargo_lock_digest = expected_cargo_inventory()
         for architecture, spdx in platform_inputs.items():
             cargo_packages = verify_cargo_inventory(spdx, expected_cargo, cargo_lock_digest, policy)
             sbom = work / f"{architecture}.spdx.json"
