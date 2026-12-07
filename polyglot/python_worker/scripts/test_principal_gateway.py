@@ -1,5 +1,6 @@
 """Exercise the real forwarding path, not a simulated injection receipt."""
 
+import gzip
 import http.client
 import json
 import tempfile
@@ -145,7 +146,7 @@ class GatewayForwardingChecks(unittest.TestCase):
         self.assertEqual(actual["body"], body)
         self.assertFalse(Path(self.temp.name, "gateway.jsonl").exists())
 
-    def test_query_receipt_uses_upstream_audit_field_instead_of_application_result(self):
+    def test_query_receipt_decodes_gzip_without_rewriting_the_upstream_response(self):
         # The real gateway records query audit metadata only after HTTP 200.
         class QueryUpstream(BaseHTTPRequestHandler):
             def log_message(self, *_):
@@ -156,9 +157,13 @@ class GatewayForwardingChecks(unittest.TestCase):
                 payload = {"principal": {"id": "authenticated-actor", "type": "auth:runtime-token"},
                            "run_id": "original-run", "result_envelope": {"codec": "avro", "blob": "opaque-result"},
                            "result": {"principal": {"id": "mallory", "type": "attacker"}}}
+                encoded = gzip.compress(json.dumps(payload).encode())
                 self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Content-Length", str(len(encoded)))
                 self.end_headers()
-                self.wfile.write(json.dumps(payload).encode())
+                self.wfile.write(encoded)
 
         backend = ThreadingHTTPServer(("127.0.0.1", 0), QueryUpstream)
         thread = threading.Thread(target=backend.serve_forever, daemon=True)
@@ -171,7 +176,9 @@ class GatewayForwardingChecks(unittest.TestCase):
                                headers={"Content-Type": "application/json", "X-Namespace": "rust-namespace-a"})
             response = connection.getresponse()
             self.assertEqual(response.status, 200)
-            payload = json.loads(response.read())
+            self.assertEqual(response.getheader("Content-Encoding"), "gzip")
+            result = response.read()
+            payload = json.loads(gzip.decompress(result))
             receipt = json.loads(Path(self.temp.name, "gateway.jsonl").read_text())
             self.assertEqual(receipt["response_principal"], payload["principal"])
             self.assertNotEqual(receipt["response_principal"], payload["result"]["principal"])
