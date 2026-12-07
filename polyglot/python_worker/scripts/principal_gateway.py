@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import gzip
 import http.client
+import io
 import json
 import os
 import threading
@@ -29,6 +31,22 @@ HEADERS = {
 HOP_HEADERS = {"connection", "content-length", "host", "transfer-encoding", "keep-alive",
                "proxy-authenticate", "proxy-authorization", "te", "trailer", "upgrade"}
 RECEIPT_LOCK = threading.Lock()
+MAX_BODY_BYTES = 2 * 1024 * 1024
+
+
+def response_json(response, body):
+    encodings = [value.strip().lower() for value in response.getheader("Content-Encoding", "").split(",")
+                 if value.strip()]
+    if not encodings or encodings == ["identity"]:
+        decoded = body
+    elif encodings == ["gzip"]:
+        with gzip.GzipFile(fileobj=io.BytesIO(body)) as stream:
+            decoded = stream.read(MAX_BODY_BYTES + 1)
+            if len(decoded) > MAX_BODY_BYTES or stream.read(1):
+                raise ValueError("Fixture response exceeds the JSON inspection bound")
+    else:
+        raise ValueError("Fixture response uses an unsupported content encoding")
+    return json.loads(decoded)
 
 
 def mutation_kind(method, path):
@@ -76,7 +94,7 @@ class Gateway(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         size = int(self.headers.get("Content-Length", "0"))
-        if size < 0 or size > 2 * 1024 * 1024:
+        if size < 0 or size > MAX_BODY_BYTES:
             self.send_error(413)
             return
         body = self.rfile.read(size)
@@ -105,16 +123,16 @@ class Gateway(BaseHTTPRequestHandler):
                            "activity_attempt_id": payload.get("activity_attempt_id"),
                            "commands": [row.get("type") for row in payload.get("commands", [])]}
                 if kind == "query" and response.status == 200:
-                    result_payload = json.loads(result)
+                    result_payload = response_json(response, result)
                     receipt["response_principal"] = result_payload.get("principal")
                     receipt["response_run_id"] = result_payload.get("run_id")
                     receipt["result_envelope"] = result_payload.get("result_envelope")
                 if kind == "cooperative-cancel" and response.status in (200, 202):
-                    result_payload = json.loads(result)
+                    result_payload = response_json(response, result)
                     receipt["response_duplicate"] = result_payload.get("duplicate")
                     receipt["response_cancellation_request"] = result_payload.get("cancellation_request")
                 if response.status in (401, 403):
-                    receipt["response_reason"] = json.loads(result).get("reason")
+                    receipt["response_reason"] = response_json(response, result).get("reason")
                 with RECEIPT_LOCK, self.receipt_path.open("a") as stream:
                     stream.write(json.dumps(receipt, sort_keys=True) + "\n")
             self.send_response(response.status)
