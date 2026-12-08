@@ -52,7 +52,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Select authenticated dependency trust
-        uses: durable-workflow/.github/.github/actions/bootstrap-patched-pip@52283e2e8ea9a2cf7e3865ee30f2a72a38b098a2 # clean-trust
+        uses: durable-workflow/.github/.github/actions/bootstrap-patched-pip@a356fa8795c45c8d6ea1deea699f61e603145ba2 # clean-trust
         with:
           clients: pip,python,composer,curl,git,npm
 
@@ -70,13 +70,13 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/ci/setup-php-container.sh" "${{ matrix.php }}"
 
       - name: Verify actual Composer trust before dependency requests
-        uses: durable-workflow/.github/.github/actions/verify-composer-trust@52283e2e8ea9a2cf7e3865ee30f2a72a38b098a2 # clean-trust
+        uses: durable-workflow/.github/.github/actions/verify-composer-trust@a356fa8795c45c8d6ea1deea699f61e603145ba2 # clean-trust
 
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
 
       - name: Verify the playground Composer configuration
-        uses: durable-workflow/.github/.github/actions/verify-composer-trust@52283e2e8ea9a2cf7e3865ee30f2a72a38b098a2 # clean-trust
+        uses: durable-workflow/.github/.github/actions/verify-composer-trust@a356fa8795c45c8d6ea1deea699f61e603145ba2 # clean-trust
         with:
           working-directory: playground/php-runtime
 
@@ -113,7 +113,7 @@ jobs:
             } >> "$GITHUB_ENV"
           fi
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.23.4'
       - name: Verify Node before running application tooling
@@ -168,7 +168,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Select authenticated dependency trust
-        uses: durable-workflow/.github/.github/actions/bootstrap-patched-pip@52283e2e8ea9a2cf7e3865ee30f2a72a38b098a2 # clean-trust
+        uses: durable-workflow/.github/.github/actions/bootstrap-patched-pip@a356fa8795c45c8d6ea1deea699f61e603145ba2 # clean-trust
         with:
           clients: pip,python,composer,curl,git
 
@@ -186,7 +186,7 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/ci/setup-php-container.sh" "${{ matrix.php }}"
 
       - name: Verify actual Composer trust before dependency requests
-        uses: durable-workflow/.github/.github/actions/verify-composer-trust@52283e2e8ea9a2cf7e3865ee30f2a72a38b098a2 # clean-trust
+        uses: durable-workflow/.github/.github/actions/verify-composer-trust@a356fa8795c45c8d6ea1deea699f61e603145ba2 # clean-trust
         with:
           working-directory: microservice
 
@@ -227,7 +227,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Bootstrap patched pip trust
-        uses: durable-workflow/.github/.github/actions/bootstrap-patched-pip@52283e2e8ea9a2cf7e3865ee30f2a72a38b098a2 # clean-trust
+        uses: durable-workflow/.github/.github/actions/bootstrap-patched-pip@a356fa8795c45c8d6ea1deea699f61e603145ba2 # clean-trust
       - run: 'python -m pip install --only-binary :all: PyYAML==6.0.2'
       - name: Require centrally approved immutable action commits
         run: >-

@@ -125,7 +125,7 @@ final class DevcontainerImageContractTest extends TestCase
             foreach ($steps as $index => $step) {
                 if (str_starts_with($step['uses'] ?? '', 'durable-workflow/.github/.github/actions/bootstrap-patched-pip@')) {
                     $bootstrap = $index;
-                    $this->assertSame('52283e2e8ea9a2cf7e3865ee30f2a72a38b098a2', explode('@', $step['uses'])[1]);
+                    $this->assertSame('a356fa8795c45c8d6ea1deea699f61e603145ba2', explode('@', $step['uses'])[1]);
                     $this->assertStringContainsString('composer,curl,git', $step['with']['clients']);
                 }
                 if (str_contains($step['run'] ?? '', 'scripts/ci/setup-php-container.sh')) {
@@ -143,7 +143,7 @@ final class DevcontainerImageContractTest extends TestCase
                 $this->assertMatchesRegularExpression('/^php:'.preg_quote($minor, '/').'\.[0-9]+-cli-bookworm@sha256:[0-9a-f]{64}$/', $image);
             }
             $this->assertSame(
-                'durable-workflow/.github/.github/actions/verify-composer-trust@52283e2e8ea9a2cf7e3865ee30f2a72a38b098a2',
+                'durable-workflow/.github/.github/actions/verify-composer-trust@a356fa8795c45c8d6ea1deea699f61e603145ba2',
                 $steps[$setup + 1]['uses'],
             );
             $this->assertSame($job === 'microservice-test' ? 'microservice' : '.', $steps[$setup + 1]['with']['working-directory'] ?? '.');
