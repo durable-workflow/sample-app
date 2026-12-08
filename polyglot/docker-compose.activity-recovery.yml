@@ -80,6 +80,26 @@ services:
       <<: *recovery-env
       ACTIVITY_RECOVERY_MODE: activity
 
+
+  recovery-workflow-go:
+    <<: *recovery
+    profiles: [go-preview]
+    image: "${COMPOSE_PROJECT_NAME}-go-recovery-worker:latest"
+    build:
+      context: ..
+      dockerfile: polyglot/go_worker/Dockerfile
+    environment:
+      <<: *recovery-env
+      ACTIVITY_RECOVERY_MODE: workflow
+
+  recovery-activity-go:
+    <<: *recovery
+    profiles: [go-preview]
+    image: "${COMPOSE_PROJECT_NAME}-go-recovery-worker:latest"
+    environment:
+      <<: *recovery-env
+      ACTIVITY_RECOVERY_MODE: activity
+
   smoke:
     volumes:
       - "${ACTIVITY_RECOVERY_PROOF_DIR}:/proof"

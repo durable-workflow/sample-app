@@ -14,7 +14,14 @@ from durable_workflow import Client, serializer
 
 DIRECTIONS = {(workflow, activity) for workflow in ("php", "python", "rust") for activity in ("php", "python", "rust")}
 SCENARIOS = {"retry", "worker-loss", "total-deadline", "retry-exhaustion", "progress-heartbeat"}
-SUPPORTED_SCENARIOS = SCENARIOS | {"external-effects"}
+GO_PREVIEW_SCENARIOS = {"retry", "worker-loss", "total-deadline", "retry-exhaustion"}
+GO_PREVIEW_DIRECTIONS = {(w, a) for peer in ("php", "python", "rust")
+                         for w, a in (("go", peer), (peer, "go"))}
+SUITES = {
+    "activity-recovery": (DIRECTIONS, SCENARIOS),
+    "external-effects": (DIRECTIONS, {"external-effects"}),
+    "go-preview": (GO_PREVIEW_DIRECTIONS, GO_PREVIEW_SCENARIOS),
+}
 FAILURE_SCENARIOS = {"total-deadline", "retry-exhaustion"}
 TERMINAL = {"WorkflowCompleted", "WorkflowFailed", "WorkflowCancelled", "WorkflowTerminated", "WorkflowTimedOut"}
 
@@ -223,28 +230,29 @@ def verify_terminal_failure(history, record, first, second):
     return execution_id
 
 
-def verify_results(results, scenarios=SCENARIOS):
-    require(scenarios in (SCENARIOS, {"external-effects"}), "Unsupported recovery suite.")
-    expected = {(w, a, scenario) for w, a in DIRECTIONS for scenario in scenarios}
+def verify_results(results, scenarios=SCENARIOS, directions=DIRECTIONS):
+    require((directions, scenarios) in SUITES.values(), "Unsupported recovery suite.")
+    expected = {(w, a, scenario) for w, a in directions for scenario in scenarios}
     require(len(results) == len(expected)
             and {(row["workflow_runtime"], row["activity_runtime"], row["scenario"]) for row in results} == expected,
             "Missing or duplicate recovery directions.")
     by_case = {(row["workflow_runtime"], row["activity_runtime"], row["scenario"]): row for row in results}
     if not FAILURE_SCENARIOS <= scenarios:
         return
-    for w, a in DIRECTIONS:
+    for w, a in directions:
         require(by_case[w, a, "total-deadline"]["second_claim"]["lease_owner"]
                 == by_case[w, a, "retry-exhaustion"]["first_claim"]["lease_owner"],
                 "The activity worker did not keep its identity when taking the next task after deadline expiry.")
 
 
 async def main(phase):
+    suite = os.environ.get("ACTIVITY_RECOVERY_SUITE", "activity-recovery")
+    require(suite in SUITES, "Unsupported recovery suite.")
+    directions, scenarios = SUITES[suite]
     if phase == "summary":
         proof = Path(os.environ["ACTIVITY_RECOVERY_PROOF"])
         results = [json.loads(file.read_text()) for file in proof.glob("*.result.json")]
-        suite = os.environ.get("ACTIVITY_RECOVERY_SUITE", "activity-recovery")
-        require(suite in {"activity-recovery", "external-effects"}, "Unsupported recovery suite.")
-        verify_results(results, {"external-effects"} if suite == "external-effects" else SCENARIOS)
+        verify_results(results, scenarios, directions)
         report = {"outcome": "pass", "schema": "durable-workflow.sample-app.activity-recovery/v1", "suite": suite,
                   "runner_commit": os.environ.get("ACTIVITY_RECOVERY_RUNNER_COMMIT"),
                   "observer_sdk_version": importlib.metadata.version("durable-workflow"),
@@ -255,10 +263,10 @@ async def main(phase):
     async with Client(os.environ["DURABLE_WORKFLOW_SERVER_URL"], token=os.environ["DURABLE_WORKFLOW_AUTH_TOKEN"], namespace="default") as client:
         if phase == "start":
             w, a = os.environ["ACTIVITY_RECOVERY_WORKFLOW"], os.environ["ACTIVITY_RECOVERY_ACTIVITY"]
-            require((w, a) in DIRECTIONS, "Unsupported recovery direction.")
+            require((w, a) in directions, "Unsupported recovery direction.")
             request = {"case_id": os.environ["ACTIVITY_RECOVERY_CASE"], "activity_runtime": a,
                        "scenario": os.environ["ACTIVITY_RECOVERY_SCENARIO"]}
-            require(request["scenario"] in SUPPORTED_SCENARIOS, "Unsupported recovery scenario.")
+            require(request["scenario"] in scenarios, "Unsupported recovery scenario.")
             await client.start_workflow(workflow_type=f"sample-app.activity-recovery.{w}",
                                         task_queue=f"activity-recovery-workflow-{w}", workflow_id=request["case_id"], input=[request])
             run = await client.describe_workflow(request["case_id"])
@@ -370,8 +378,13 @@ async def main(phase):
             save(f".{phase}.observation.json", {"history": history, "run_status": run.status})
             require(run.run_id == record["run_id"] and run.status == "failed", "Original run did not fail.")
             execution_id = verify_terminal_failure(history, record, first, second)
+            report = {**record, "outcome": "pass", "activity_execution_id": execution_id,
+                      "original_total_deadline": first["status"]["deadlines"]["schedule_to_close"],
+                      "first_claim": first["claim"], "second_claim": second["claim"], "history": history}
             if phase == "terminal":
                 save(".terminal.json", {"history": history})
+                if suite == "go-preview":
+                    save(".result.json", report)
                 emit({**record, "checkpoint": "terminal", "run_status": run.status})
                 return
             rejection = read(".terminal-stale.json")
@@ -388,11 +401,8 @@ async def main(phase):
                     and status.get("activity_status") == "failed" and status.get("attempt_status") == "failed"
                     and status.get("deadlines", {}).get("schedule_to_close") == first["status"]["deadlines"]["schedule_to_close"],
                     "Closed attempt retained authority or changed the original total deadline.")
-            report = {**record, "outcome": "pass", "activity_execution_id": execution_id,
-                      "original_total_deadline": first["status"]["deadlines"]["schedule_to_close"],
-                      "first_claim": first["claim"], "second_claim": second["claim"],
-                      "stale_rejection": read(".stale-check.json")["rejection"],
-                      "terminal_rejection": rejection, "terminal_status": status, "history": history}
+            report.update(stale_rejection=read(".stale-check.json")["rejection"],
+                          terminal_rejection=rejection, terminal_status=status)
             save(".result.json", report)
             emit(report)
             return
@@ -438,7 +448,9 @@ async def main(phase):
         report = {**record, "outcome": "pass", "activity_execution_id": execution_id,
                   "original_total_deadline": first["status"]["deadlines"]["schedule_to_close"],
                   "first_claim": first["claim"], "second_claim": second["claim"], "result": result,
-                  "stale_rejection": read(".stale-check.json")["rejection"], "history": history}
+                  "history": history}
+        if suite != "go-preview":
+            report["stale_rejection"] = read(".stale-check.json")["rejection"]
         if record["scenario"] in {"worker-loss", "external-effects"}:
             before, killed, replacement = (read(f".container-{stage}.json") for stage in ("before", "killed", "replacement"))
             require(before["State"]["Running"] and before["Id"] == killed["Id"] != replacement["Id"]

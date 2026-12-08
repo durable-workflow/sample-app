@@ -10,16 +10,15 @@ Runnable examples for Durable Workflow 2.0. Start a PHP-authored workflow
 that calls Python and Rust activities through a standalone Server, build a
 workflow with any first-party SDK, or run the workflow engine inside Laravel.
 
-Already have a Cloud namespace? Start with [PHP on Cloud](#php-on-cloud).
-
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/durable-workflow/sample-app?quickstart=1)
 
 ## Choose a path
 
 | Path | Use it when | Command |
 | --- | --- | --- |
-| [Service mode](#service-mode) | PHP, Python, and Rust workers share a standalone or managed runtime | `scripts/polyglot.sh` |
+| [Service mode](#service-mode) | PHP, Python, and Rust workers share a standalone Server | `scripts/polyglot.sh` |
 | [SDK playground](#sdk-playground) | You want to author a small workflow and activity in one SDK | `scripts/playground php`, `python`, `rust`, or `go` (preview) |
+| [Existing Server](#php-against-an-existing-server) | You want to run a playground worker against your self-hosted Server | `scripts/playground php --runtime managed` |
 | [Embedded Laravel](#embedded-laravel) | Laravel owns workflow execution and storage | `composer run dev` |
 
 The Codespaces image already contains PHP, Composer, Python, Rust, Cargo,
@@ -182,9 +181,9 @@ Waterline run URL. Existing authored files are preserved.
 The Rust command first builds your worker and client with the committed lock
 and at most two Cargo jobs. Preparation has a five-minute limit and reports
 build errors separately; the worker then has its own 60-second registration
-window. This also applies when you use a managed runtime.
+window. This also applies when you connect to an existing Server.
 
-The Go preview uses `go.durable-workflow.com/sdk@v0.2.0` and requires Go 1.26
+The Go preview uses `go.durable-workflow.com/sdk@v0.20.0` and requires Go 1.26
 or newer. The runner builds the caller-owned worker and client from their
 checked-in module checksums, uses the same isolated Server and Waterline
 as the other SDKs, and records the Go module version in the run evidence.
@@ -223,7 +222,7 @@ Remove one playground's containers and state with:
 scripts/playground down rust
 ```
 
-### Managed runtime
+### Existing Server
 
 #### PHP against an existing Server
 
@@ -247,11 +246,10 @@ Expect `Worker ready: target=managed`, followed by `Completed php workflow`
 and the result containing `workflow_runtime: php` and `activity_runtime: php`.
 Use `python` or `rust` in place of `php` for the other SDKs.
 
-This PHP path is **service mode using the Laravel bridge**, not the embedded
-workflow engine. Laravel provides configuration, dependency injection, PSR
-logging, and the SDK test fake. The SDK worker polls Cloud; Laravel's embedded
-queue worker is not its executor. The generated `bootstrap.php` and activity
-use Laravel, while the core PHP SDK also supports framework-free processes.
+This PHP path uses the Laravel bridge in service mode. Laravel provides
+configuration, dependency injection, PSR logging, and the SDK test fake. The
+SDK worker polls the configured Server. The generated `bootstrap.php` and
+activity use Laravel. The core PHP SDK also supports framework-free processes.
 For those, use `scripts/playground scaffold php --standalone --source <dir>`
 to inspect the installed SDK's own worker/client examples.
 

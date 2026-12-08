@@ -141,6 +141,28 @@
     },
     {
       "ids": [
+        "CVE-2026-115490",
+        "CVE-2026-116375"
+      ],
+      "purl": "pkg:deb/debian/libmbedcrypto7@2.28.3-1",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libmbedcrypto7/copyright, /var/lib/dpkg/info/libmbedcrypto7:amd64.md5sums",
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libmbedcrypto7/copyright, /var/lib/dpkg/info/libmbedcrypto7:arm64.md5sums"
+      ],
+      "reason": "Upstream affects Mbed TLS 3.0.0 or later, while this exact 2.28.3 crypto-only binary contains neither affected TLS handshake implementation.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/392#issuecomment-7480309372",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2026-115490",
+        "https://security-tracker.debian.org/tracker/CVE-2026-116375",
+        "https://mbed-tls.readthedocs.io/en/latest/security-advisories/mbedtls-security-advisory-2026-11-tls-version-confusion/",
+        "https://mbed-tls.readthedocs.io/en/latest/security-advisories/mbedtls-security-advisory-2026-11-tls-1-3-hrr-can-bypass-sni/"
+      ],
+      "requires_packages": [
+        "pkg:deb/debian/libmbedcrypto7@2.28.3-1"
+      ]
+    },
+    {
+      "ids": [
         "CVE-2026-60002"
       ],
       "purl": "pkg:deb/debian/openssh-server@1:9.2p1-2+deb12u10",
@@ -227,6 +249,28 @@
       ],
       "requires_packages": [
         "pkg:deb/debian/linux-libc-dev@6.1.190-1"
+      ]
+    },
+    {
+      "ids": [
+        "CVE-2026-139281",
+        "CVE-2026-143060",
+        "CVE-2026-143150"
+      ],
+      "purl": "pkg:deb/debian/linux-libc-dev@6.1.192-3",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/linux-libc-dev/copyright, /var/lib/dpkg/info/linux-libc-dev:amd64.md5sums",
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/linux-libc-dev/copyright, /var/lib/dpkg/info/linux-libc-dev:arm64.md5sums"
+      ],
+      "reason": "The affected netfilter, ksmbd and TCP implementations are kernel runtime code absent from this exact userspace-header package (934 amd64 or 906 arm64 headers and zero ELF objects); this container uses its host kernel.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/392#issuecomment-7480309372",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2026-139281",
+        "https://security-tracker.debian.org/tracker/CVE-2026-143060",
+        "https://security-tracker.debian.org/tracker/CVE-2026-143150"
+      ],
+      "requires_packages": [
+        "pkg:deb/debian/linux-libc-dev@6.1.192-3"
       ]
     },
     {
