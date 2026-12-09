@@ -396,6 +396,10 @@ async def cancellation_request(client):
         emit(scenario="child-cancellation-requested", **record)
 
 
+# Time the workers need to be killed after parking, before any cleanup timer fires.
+CLEANUP_KILL_MARGIN_SECONDS = 4
+
+
 async def cancellation_park(client):
     async def parked(record):
         while datetime.now(timezone.utc) < instant(record["root_request"]["cleanup_deadline_at"]):
@@ -425,8 +429,17 @@ async def cancellation_park(client):
     # another direction's cleanup time while waiting for its first observation.
     async with asyncio.TaskGroup() as group:
         tasks = [group.create_task(parked(record)) for record in records()]
+    # The workers are killed right after this phase. If any cleanup timer would
+    # fire first, a live worker could finish that child's cleanup, and the
+    # duplicate check would wrongly blame an absent worker. Refuse that run.
+    earliest = min(instant(task.result()["child_cleanup_timer"]["payload"]["fire_at"]) for task in tasks)
+    margin = (earliest - datetime.now(timezone.utc)).total_seconds()
+    if margin < CLEANUP_KILL_MARGIN_SECONDS:
+        raise RuntimeError(
+            f"Child cleanup timers fire {margin:.1f}s after parking; workers cannot be killed "
+            f"inside the {CLEANUP_KILL_MARGIN_SECONDS}s margin on this runner.")
     for task in tasks:
-        emit(scenario="child-cleanup-before-worker-loss", **task.result())
+        emit(scenario="child-cleanup-before-worker-loss", **task.result(), cleanup_timer_margin_seconds=round(margin, 3))
 
 async def cancellation_duplicate(client):
     pending = records()

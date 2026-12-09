@@ -23,7 +23,7 @@ function phpChildCleanup(WorkflowContext $context, WorkflowCancelled $cancelled,
             'context' => $cancellation->toArray(), 'remaining' => $cancellation->remaining(),
         ];
         $context->sideEffect(static fn (): array => $entry);
-        $context->sleep($role === 'child' ? 10 : 1);
+        $context->sleep($role === 'child' ? 15 : 1);
         $finished = [
             'role' => $role, 'stage' => 'finished', 'runtime' => 'php',
             'context' => $cancellation->toArray(), 'remaining' => $cancellation->remaining(),

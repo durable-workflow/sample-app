@@ -14,7 +14,7 @@ async fn cleanup(context: &WorkflowContext, role: &str) -> Result<()> {
         "context": cancellation.to_value(), "remaining": cancellation.remaining()?.as_secs_f64()});
     let _: Value = context.side_effect(|| entry)?;
     context
-        .sleep(Duration::from_secs(if role == "child" { 10 } else { 1 }))
+        .sleep(Duration::from_secs(if role == "child" { 15 } else { 1 }))
         .await?;
     let finished = json!({"role": role, "stage": "finished", "runtime": "rust",
         "context": cancellation.to_value(), "remaining": cancellation.remaining()?.as_secs_f64()});
