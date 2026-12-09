@@ -10,9 +10,9 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "durable-workflow/sdk": "^3.46.1",
-        "durable-workflow/workflow": "^2.48.4",
-        "durable-workflow/waterline": "^2.25.4",
+        "durable-workflow/sdk": "^3.49.0",
+        "durable-workflow/workflow": "^2.51.0",
+        "durable-workflow/waterline": "^2.25.5",
         "laravel/framework": "^12.73.0",
         "laravel/tinker": "^2.10.1"
     },

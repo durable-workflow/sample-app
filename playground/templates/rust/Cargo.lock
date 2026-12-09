@@ -297,9 +297,9 @@ dependencies = [
 
 [[package]]
 name = "durable-workflow"
-version = "5.6.0"
+version = "5.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5457fc0518a730c3363c11e69dee7a339da4686793d888d0ea9a6fdd765c14cc"
+checksum = "46d44a9d8914576601628cfa7706db28fb96ff4b1d0e599e8c5194dc581c6c7e"
 dependencies = [
  "apache-avro",
  "base64",
@@ -312,6 +312,7 @@ dependencies = [
  "icu_provider",
  "jiff",
  "reqwest",
+ "ring",
  "rustls-webpki",
  "serde",
  "serde-value",
@@ -1255,9 +1256,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.150"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8014e44b4736ed0538adeecded0fce2a272f22dc9578a7eb6b2d9993c74cfb9"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
