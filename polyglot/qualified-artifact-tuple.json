@@ -9,7 +9,7 @@
     "sdk-python": "2.42.0",
     "sdk-rust": "5.11.1",
     "server": "3.50.1",
-    "waterline": "2.25.5",
+    "waterline": "2.25.6",
     "workflow": "2.51.0"
   }
 }

@@ -12,7 +12,7 @@
         "php": "^8.4",
         "durable-workflow/ai": "^2.0@RC",
         "durable-workflow/sdk": "^3.49.0",
-        "durable-workflow/waterline": "^2.25.5",
+        "durable-workflow/waterline": "^2.25.6",
         "durable-workflow/workflow": "^2.51.0",
         "laravel/ai": "^0.6.0",
         "laravel/framework": "^13.43.0",
