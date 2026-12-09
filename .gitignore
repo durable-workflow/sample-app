@@ -27,3 +27,6 @@ yarn-error.log
 /.zed
 .claude/settings.local.json
 **/.claude/settings.local.json
+
+__pycache__/
+*.pyc

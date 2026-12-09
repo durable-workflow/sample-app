@@ -141,7 +141,7 @@ def verify_source_mappings(report, mappings):
         raise ValueError("Scanner omitted an attested Debian package")
 
 
-def assess_report(report, spdx, policy):
+def assess_report(report, spdx, policy, today=None):
     if report.get("SchemaVersion") != 2 or report.get("Metadata", {}).get("OS", {}).get("Family") != "debian":
         raise ValueError("Scanner did not identify the source-proven Debian inventory")
     if report["Metadata"]["OS"].get("Name", "").split(".")[0] != "12":
@@ -154,7 +154,8 @@ def assess_report(report, spdx, policy):
         for reference in package.get("externalRefs", []):
             if reference.get("referenceType") == "purl":
                 components.setdefault(purl_key(reference["referenceLocator"]), []).append(package)
-    blocked, exempted, reviewed_critical, unfixed = [], [], [], []
+    today = today or dt.datetime.now(dt.timezone.utc).date()
+    blocked, exempted, reviewed_critical, upstream_blocked, unfixed = [], [], [], [], []
     for result in report["Results"]:
         for finding in result.get("Vulnerabilities", []):
             if finding["Severity"] not in ("HIGH", "CRITICAL"):
@@ -173,18 +174,30 @@ def assess_report(report, spdx, policy):
                              if row["id"] in rule["ids"] and key == rule["purl"]
                              and rule["distribution"] == "debian/12" and matches and exact_version
                              and all(package.get("sourceInfo") in rule["sources"] for package in matches)), None)
+            # A HIGH finding whose only fix needs an upstream release that does not
+            # exist yet (for example a package bundled inside npm). It stays visible,
+            # is scoped like a component negative, and blocks again once it expires.
+            deferred = next((rule for rule in policy.get("upstream_blocked_high", [])
+                             if row["severity"] == "HIGH" and row["id"] in rule["ids"] and key == rule["purl"]
+                             and any(parent in components for parent in rule["requires_packages"]) and matches
+                             and exact_version and all(package.get("sourceInfo") in rule["sources"] for package in matches)
+                             and today <= dt.date.fromisoformat(rule["expires"])), None)
             if waiver:
                 exempted.append(dict(row, reason=waiver["reason"], evidence=waiver["evidence"],
                                      vendor_evidence=waiver.get("vendor_evidence", [])))
             elif row["severity"] == "CRITICAL" and not row["fixed"] and residual:
                 reviewed_critical.append(dict(row, reason=residual["reason"], evidence=residual["evidence"],
                                               vendor_evidence=residual["vendor_evidence"]))
+            elif deferred:
+                upstream_blocked.append(dict(row, reason=deferred["reason"], evidence=deferred["evidence"],
+                                             upstream=deferred["upstream"], expires=deferred["expires"]))
             elif row["fixed"] or row["severity"] == "CRITICAL":
                 blocked.append(row)
             else:
                 unfixed.append(row)
     return {"packages": package_counts, "blocked": blocked, "component_negatives": exempted,
-            "reviewed_unfixed_critical": reviewed_critical, "unfixed": unfixed}
+            "reviewed_unfixed_critical": reviewed_critical, "upstream_blocked_high": upstream_blocked,
+            "unfixed": unfixed}
 
 
 def database_metadata(path, now=None):

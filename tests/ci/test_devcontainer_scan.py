@@ -90,6 +90,44 @@ class ScanPolicyTests(unittest.TestCase):
         self.spdx["packages"] = self.spdx["packages"][:1]
         self.assertEqual(len(self.assess(self.finding(identifier=rule["ids"][0], purl=rule["purl"]))["blocked"]), 1)
 
+    def upstream_blocked(self, severity="HIGH", today=None, source=None, parent=True):
+        rule = self.policy["upstream_blocked_high"][0]
+        packages = [self.package(rule["purl"], source or rule["sources"][0])]
+        if parent:
+            packages.append(self.package(rule["requires_packages"][0], "installed npm"))
+        self.spdx = {"packages": packages}
+        self.report["Results"][-1]["Vulnerabilities"] = [
+            self.finding(identifier=rule["ids"][0], fixed="8.0.0", severity=severity, purl=rule["purl"])]
+        return rule, SCAN.assess_report(self.report, self.spdx, self.policy,
+                                        today=today or dt.date.fromisoformat(rule["expires"]))
+
+    def test_upstream_blocked_high_is_reported_until_it_expires(self):
+        rule, result = self.upstream_blocked()
+        self.assertEqual(result["blocked"], [])
+        self.assertEqual(result["upstream_blocked_high"][0]["expires"], rule["expires"])
+        self.assertEqual(result["upstream_blocked_high"][0]["upstream"], rule["upstream"])
+        expired = dt.date.fromisoformat(rule["expires"]) + dt.timedelta(days=1)
+        _, result = self.upstream_blocked(today=expired)
+        self.assertEqual(len(result["blocked"]), 1)
+        self.assertEqual(result["upstream_blocked_high"], [])
+
+    def test_upstream_blocked_never_covers_a_critical_finding(self):
+        _, result = self.upstream_blocked(severity="CRITICAL")
+        self.assertEqual(len(result["blocked"]), 1)
+
+    def test_upstream_blocked_is_scoped_to_its_exact_source_and_parent(self):
+        _, result = self.upstream_blocked(source="installed elsewhere")
+        self.assertEqual(len(result["blocked"]), 1)
+        _, result = self.upstream_blocked(parent=False)
+        self.assertEqual(len(result["blocked"]), 1)
+
+    def test_every_upstream_blocked_rule_is_bounded_and_explained(self):
+        for rule in self.policy["upstream_blocked_high"]:
+            expires = dt.date.fromisoformat(rule["expires"])
+            self.assertLessEqual(expires - dt.date.fromisoformat(rule["reviewed"]), dt.timedelta(days=45))
+            self.assertTrue(rule["upstream"] and rule["evidence"] and rule["reason"])
+            self.assertRegex(rule["purl"], r"@[^@]+$")
+
     def test_every_component_negative_requires_exact_package_version_and_source(self):
         for rule in self.policy["exceptions"]:
             for source in rule["sources"]:
