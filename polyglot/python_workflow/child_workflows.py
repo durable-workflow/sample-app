@@ -14,7 +14,7 @@ def cleanup(context, cancelled, role):
         entry = {"role": role, "stage": "entry", "runtime": "python",
                  "context": cancellation.to_dict(), "remaining": cancellation.remaining()}
         yield context.side_effect(lambda: entry)
-        yield context.start_timer(10 if role == "child" else 1)
+        yield context.start_timer(15 if role == "child" else 1)
         finished = {"role": role, "stage": "finished", "runtime": "python",
                     "context": cancellation.to_dict(), "remaining": cancellation.remaining()}
         yield context.side_effect(lambda: finished)
