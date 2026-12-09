@@ -64,8 +64,8 @@ are accepted.
 
 Before reusing a database from an older Server, stop every Server process and
 back up the database and external payload storage. Follow the selected release's
-[3.50.0 release notes](https://github.com/durable-workflow/server/blob/3.50.0/docs/releases/3.50.0.md)
-and the [native schema-upgrade procedure](https://github.com/durable-workflow/server/blob/3.50.0/rust/README.md#native-schema-upgrades).
+[3.50.1 release notes](https://github.com/durable-workflow/server/blob/3.50.1/docs/releases/3.50.1.md)
+and the [native schema-upgrade procedure](https://github.com/durable-workflow/server/blob/3.50.1/rust/README.md#native-schema-upgrades).
 Run `schema-upgrade` before starting the new image when the schema changes.
 Rolling back across a schema upgrade requires restoring the backup. For a clean
 example install alongside the existing data, use a separate Compose project.
@@ -74,9 +74,9 @@ After updating an existing checkout, run `composer install` and then
 `php artisan migrate` in the root app and in `microservice/` before starting
 workers.
 
-Native 3.50.0 requires every worker to prove its leases with the registration
+Native 3.50 requires every worker to prove its leases with the registration
 token its registration returned. The tuple's SDKs send it, so restart workers on
-those SDKs before the Server moves to 3.50.0. The sample apps' webhook routes
+those SDKs before the Server moves to 3.50. The sample apps' webhook routes
 set `WORKFLOW_WEBHOOKS_AUTH_METHOD` to `none` for local use. Workflow 2.51.0 no
 longer defaults to that, so choose `token` or `signature` anywhere the routes
 are reachable by others.
