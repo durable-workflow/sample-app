@@ -216,7 +216,7 @@ class CargoInventoryTests(unittest.TestCase):
         revision = subprocess.check_output(["git", "-C", str(DIRECTORY.parents[1]), "rev-parse", "HEAD"], text=True).strip()
         expected, digest = SCAN.expected_cargo_inventory(revision)
         self.assertIn(RUST_SDK, expected)
-        self.assertIn("pkg:cargo/serde_json@1.0.150", expected)
+        self.assertIn("pkg:cargo/serde_json@1.0.157", expected)
         self.assertIn("pkg:cargo/tokio@1.47.1", expected)
         self.assertNotIn("pkg:cargo/durable-workflow-sample-playground@0.1.0", expected)
         self.assertRegex(digest, r"^[a-f0-9]{64}$")
