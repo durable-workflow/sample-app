@@ -275,6 +275,26 @@
     },
     {
       "ids": [
+        "CVE-2026-143060",
+        "CVE-2026-143150"
+      ],
+      "purl": "pkg:deb/debian/linux-libc-dev@6.1.194-1",
+      "sources": [
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/linux-libc-dev/copyright, /var/lib/dpkg/info/linux-libc-dev:amd64.md5sums",
+        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/linux-libc-dev/copyright, /var/lib/dpkg/info/linux-libc-dev:arm64.md5sums"
+      ],
+      "reason": "The affected ksmbd and TCP implementations are kernel runtime code absent from this exact userspace-header package (934 amd64 or 906 arm64 headers and zero ELF objects); this container uses its host kernel.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/392#issuecomment-7558403511",
+      "vendor_evidence": [
+        "https://security-tracker.debian.org/tracker/CVE-2026-143060",
+        "https://security-tracker.debian.org/tracker/CVE-2026-143150"
+      ],
+      "requires_packages": [
+        "pkg:deb/debian/linux-libc-dev@6.1.194-1"
+      ]
+    },
+    {
+      "ids": [
         "CVE-2026-135736"
       ],
       "purl": "pkg:deb/debian/libavcodec59@7:5.1.9-0+deb12u1",
