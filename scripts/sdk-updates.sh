@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Earlier SDK packages predate the worker registration token; Native runs
+# these upgrade experiments in its explicit declared compatibility mode.
+export DW_WORKER_LEASE_CREDENTIAL=declared
 
 if [[ "${1:-}" == --help ]]; then
   printf '%s\n' 'Usage: scripts/sdk-updates.sh [--validators]' \

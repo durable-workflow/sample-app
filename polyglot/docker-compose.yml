@@ -64,6 +64,10 @@ x-server-env: &server-env
   # shared token, which it accepts for every role.
   DW_AUTH_DRIVER: token
   DW_AUTH_TOKEN: "test-token"
+  # Native 3.50.0 requires every worker's registration token. The upgrade
+  # experiments start earlier SDK packages that predate it, so they select the
+  # explicit declared compatibility mode; every other stack keeps required.
+  DW_WORKER_LEASE_CREDENTIAL: "${DW_WORKER_LEASE_CREDENTIAL:-required}"
 
 x-artifact-defaults:
   server-image: &durable-server-image "${DURABLE_SERVER_IMAGE:?run ../scripts/resolve-current-artifacts.sh before starting polyglot compose}"

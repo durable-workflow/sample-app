@@ -6,6 +6,6 @@ publish = false
 rust-version = "1.86"
 
 [dependencies]
-durable-workflow = "5.6.0"
-serde_json = "=1.0.150"
+durable-workflow = "5.11.1"
+serde_json = "=1.0.157"
 tokio = { version = "=1.47.1", features = ["macros", "rt-multi-thread", "signal", "time"] }

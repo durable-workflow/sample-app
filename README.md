@@ -64,15 +64,22 @@ are accepted.
 
 Before reusing a database from an older Server, stop every Server process and
 back up the database and external payload storage. Follow the selected release's
-[3.35.1 backup and upgrade notes](https://github.com/durable-workflow/server/blob/3.35.1/docs/releases/3.35.1.md)
-and the [native schema-upgrade procedure](https://github.com/durable-workflow/server/blob/3.35.1/rust/README.md#native-schema-upgrades).
+[3.50.1 release notes](https://github.com/durable-workflow/server/blob/3.50.1/docs/releases/3.50.1.md)
+and the [native schema-upgrade procedure](https://github.com/durable-workflow/server/blob/3.50.1/rust/README.md#native-schema-upgrades).
 Run `schema-upgrade` before starting the new image when the schema changes.
 Rolling back across a schema upgrade requires restoring the backup. For a clean
 example install alongside the existing data, use a separate Compose project.
 
 After updating an existing checkout, run `composer install` and then
 `php artisan migrate` in the root app and in `microservice/` before starting
-workers. Workflow 2.48.4 adds the `workflow_task_turn_inputs` table.
+workers.
+
+Native 3.50 requires every worker to prove its leases with the registration
+token its registration returned. The tuple's SDKs send it, so restart workers on
+those SDKs before the Server moves to 3.50. The sample apps' webhook routes
+set `WORKFLOW_WEBHOOKS_AUTH_METHOD` to `none` for local use. Workflow 2.51.0 no
+longer defaults to that, so choose `token` or `signature` anywhere the routes
+are reachable by others.
 
 When upgrading an existing task queue, stop its older workers and restart with
 the tuple's SDKs. The selected Server settles open activities and timers when
@@ -86,7 +93,7 @@ are recorded, keep every worker on SDK 2.14.1 or newer. Older versions cannot
 replay those waits. See the [Python SDK compatibility notes](https://github.com/durable-workflow/sdk-python/blob/2.14.1/CHANGELOG.md)
 for the remaining limits on legacy histories and predicate identity.
 
-Rust SDK 5.6.0 preserves the original deadline of standalone condition waits
+Rust SDK 5.11.0 preserves the original deadline of standalone condition waits
 after signals that leave the predicate false. Once a history records a reopened
 wait with a shorter timeout, keep that run on fixed workers. SDK 4.11.1 and
 earlier refuse that history. See the [Rust SDK compatibility notes](https://github.com/durable-workflow/sdk-rust/blob/4.11.2/CHANGELOG.md).
@@ -183,7 +190,7 @@ and at most two Cargo jobs. Preparation has a five-minute limit and reports
 build errors separately; the worker then has its own 60-second registration
 window. This also applies when you connect to an existing Server.
 
-The Go preview uses `go.durable-workflow.com/sdk@v0.20.0` and requires Go 1.26
+The Go preview uses `go.durable-workflow.com/sdk@v0.32.0` and requires Go 1.26
 or newer. The runner builds the caller-owned worker and client from their
 checked-in module checksums, uses the same isolated Server and Waterline
 as the other SDKs, and records the Go module version in the run evidence.
