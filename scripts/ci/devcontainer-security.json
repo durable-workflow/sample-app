@@ -529,5 +529,49 @@
         "https://security-tracker.debian.org/tracker/CVE-2026-135736"
       ]
     }
+  ],
+  "upstream_blocked_high": [
+    {
+      "ids": [
+        "CVE-2026-140118",
+        "CVE-2026-140119",
+        "CVE-2026-140229",
+        "CVE-2026-140230",
+        "CVE-2026-140231",
+        "CVE-2026-140234",
+        "CVE-2026-140235",
+        "CVE-2026-140236",
+        "CVE-2026-140238",
+        "CVE-2026-140239",
+        "CVE-2026-140240",
+        "CVE-2026-140241",
+        "CVE-2026-140242",
+        "CVE-2026-140244",
+        "CVE-2026-140245",
+        "CVE-2026-140246",
+        "CVE-2026-140247",
+        "CVE-2026-140248",
+        "CVE-2026-140249",
+        "CVE-2026-140250",
+        "CVE-2026-140251",
+        "CVE-2026-140252"
+      ],
+      "purl": "pkg:npm/tar@7.5.22",
+      "requires_packages": [
+        "pkg:npm/npm@12.2.1+sample.1"
+      ],
+      "sources": [
+        "acquired package info from installed node module manifest file: /usr/local/lib/node_modules/npm/node_modules/tar/package.json"
+      ],
+      "reason": "npm bundles tar 7.5.22, and every npm release (12.2.3 included) still requires tar ^7.5.22. These advisories are fixed only in tar 8, a new API: swapping it into a released npm breaks npm pack and npm ci. The devcontainer needs npm, so the fix waits for an npm release on tar 8. Holding the image back for it would keep 178 linux-libc-dev, libtiff and Laravel fixes from users.",
+      "evidence": "https://github.com/durable-workflow/sample-app/issues/392",
+      "upstream": [
+        "https://github.com/npm/cli/issues/10404",
+        "https://github.com/npm/pacote/pull/549",
+        "https://github.com/nodejs/node-gyp/pull/3396"
+      ],
+      "reviewed": "2026-12-09",
+      "expires": "2027-01-08"
+    }
   ]
 }
