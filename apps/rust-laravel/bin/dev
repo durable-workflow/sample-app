@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Install and build, then run `npm run dev`, which is what `laravel dev` runs: the web server
+# and the Durable Workflow worker (`durable-workflow:work`). SIGTERM or Ctrl+C stops both.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+npm ci --no-audit --no-fund --loglevel=error
+cargo build --locked
+# A fresh checkout has no .env: create it from .env.example with a new APP_KEY.
+[[ -f .env ]] || cargo run --quiet --locked -- key:generate
+
+# npm doesn't pass SIGTERM on to the processes it starts, so run them in their own process
+# group and stop the whole group.
+setsid npm run dev &
+dev=$!
+trap 'kill -TERM -- "-$dev" 2>/dev/null || true' TERM INT
+status=0
+wait "$dev" || status=$?
+while kill -0 -- "-$dev" 2>/dev/null; do sleep 0.2; done
+exit "$status"

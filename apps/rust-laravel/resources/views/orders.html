@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orders</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    form { display: flex; gap: .5rem; flex-wrap: wrap; align-items: end; }
+    label { display: flex; flex-direction: column; font-size: .875rem; }
+    input, button { font: inherit; padding: .35rem .5rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
+    th, td { text-align: left; padding: .4rem; border-bottom: 1px solid #e5e7eb; font-size: .875rem; }
+    code { font-size: .8rem; }
+    .muted { color: #6b7280; }
+  </style>
+</head>
+<body>
+  <h1>Orders</h1>
+  <p class="muted">Orders of $100 or more wait for approval. Each order is a Durable Workflow workflow; watch them in Waterline at <a href="http://localhost:8090">localhost:8090</a>.</p>
+
+  <form id="order">
+    <label>Item <input name="item" value="lamp" required></label>
+    <label>Quantity <input name="quantity" type="number" min="1" value="1" required></label>
+    <label>Amount ($) <input name="amount" type="number" min="0.01" step="0.01" value="25.00" required></label>
+    <button>Place order</button>
+  </form>
+
+  <table>
+    <thead><tr><th>Order</th><th>Stage</th><th>Reservation</th><th>Payment</th><th></th></tr></thead>
+    <tbody id="orders"></tbody>
+  </table>
+
+  <script>
+    const orders = [];
+    const rows = document.getElementById('orders');
+
+    async function send(method, path, body) {
+      const response = await fetch(path, {
+        method,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || response.statusText);
+      return data;
+    }
+
+    document.getElementById('order').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      try {
+        const placed = await send('POST', '/orders', {
+          item: form.get('item'),
+          quantity: Number(form.get('quantity')),
+          amount_cents: Math.round(Number(form.get('amount')) * 100),
+        });
+        orders.unshift({ order_id: placed.order_id, stage: 'reserving' });
+        render();
+      } catch (error) {
+        alert(error.message);
+      }
+    });
+
+    async function decide(orderId, approved) {
+      await send('POST', `/orders/${orderId}/approval`, { approved });
+    }
+
+    function render() {
+      rows.replaceChildren(...orders.map((order) => {
+        const row = document.createElement('tr');
+        for (const value of [order.order_id, order.stage, order.reservation_id, order.payment_id]) {
+          const cell = row.insertCell();
+          cell.innerHTML = '<code></code>';
+          cell.firstChild.textContent = value || '';
+        }
+        const actions = row.insertCell();
+        if (order.stage === 'awaiting_approval') {
+          for (const [label, approved] of [['Approve', true], ['Reject', false]]) {
+            const button = document.createElement('button');
+            button.textContent = label;
+            button.onclick = () => decide(order.order_id, approved);
+            actions.append(button, ' ');
+          }
+        }
+        return row;
+      }));
+    }
+
+    async function refresh() {
+      for (const [index, order] of orders.entries()) {
+        if (['completed', 'rejected', 'expired'].includes(order.stage)) continue;
+        try {
+          orders[index] = await send('GET', `/orders/${order.order_id}`);
+        } catch (error) {
+          // The worker may not have picked the order up yet.
+        }
+      }
+      render();
+    }
+
+    setInterval(refresh, 1000);
+  </script>
+</body>
+</html>
