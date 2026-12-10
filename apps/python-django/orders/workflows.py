@@ -50,6 +50,6 @@ class OrderApproval:
                 return self.view
 
         self.view["stage"] = "charging"
-        self.view["payment_id"] = yield ctx.schedule_activity("orders.charge_payment", [order])
-        self.view["stage"] = "completed"
+        payment_id = yield ctx.schedule_activity("orders.charge_payment", [order])
+        self.view.update(stage="completed", payment_id=payment_id)
         return self.view

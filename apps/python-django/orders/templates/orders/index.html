@@ -39,7 +39,7 @@
   </section>
 
   <script>
-    const FINAL = ["completed", "rejected", "expired"];
+    const FINAL = new Set(["completed", "rejected", "expired"]);
     let orderId = null;
     let timer = null;
 
@@ -59,7 +59,7 @@
       document.getElementById("reservation").textContent = view.reservation_id ?? "—";
       document.getElementById("payment").textContent = view.payment_id ?? "—";
       document.getElementById("decision").hidden = view.stage !== "awaiting_approval";
-      if (FINAL.includes(view.stage)) clearInterval(timer);
+      if (FINAL.has(view.stage)) clearInterval(timer);
     }
 
     async function refresh() {

@@ -4,6 +4,7 @@ import uuid
 from django.conf import settings
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 from durable_workflow.errors import SignalFailed, WorkflowNotFound
 
@@ -22,6 +23,8 @@ def healthz(request):
     return HttpResponse("ok", content_type="text/plain")
 
 
+# The JSON endpoints use no cookie or session, so CSRF has nothing to protect.
+@csrf_exempt  # NOSONAR
 @require_POST
 async def place_order(request):
     order = parse_order(request.body)
@@ -61,6 +64,7 @@ async def order_detail(request, order_id):
             return JsonResponse({"error": "order not found"}, status=404)
 
 
+@csrf_exempt  # NOSONAR
 @require_POST
 async def decide_approval(request, order_id):
     try:

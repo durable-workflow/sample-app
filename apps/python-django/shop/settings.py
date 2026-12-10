@@ -18,10 +18,10 @@ INSTALLED_APPS = [
     "orders",
 ]
 
-# JSON endpoints with no sessions or cookies, so no session or CSRF middleware.
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 

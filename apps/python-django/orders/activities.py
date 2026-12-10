@@ -20,4 +20,5 @@ def charge_payment(order: dict) -> str:
 
 @activity.defn(name="orders.release_inventory")
 def release_inventory(reservation_id: str) -> None:
-    pass
+    # Nothing to undo in this simulation; a real app calls its inventory service.
+    return None
