@@ -1,6 +1,6 @@
 # Cross-SDK saga compensation and restart
 
-This experiment runs Rust, PHP and Python workflows that reserve two steps,
+This experiment runs PHP, Python and Rust workflows that reserve two steps,
 encounter an intentional activity failure, then compensate in reverse order.
 Each workflow runtime runs compensation in PHP, Python, and Rust. The nine
 directions check the completed result, persisted activity order, and outputs

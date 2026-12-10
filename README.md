@@ -17,7 +17,7 @@ workflow with any first-party SDK, or run the workflow engine inside Laravel.
 | Path | Use it when | Command |
 | --- | --- | --- |
 | [Service mode](#service-mode) | PHP, Python, and Rust workers share a standalone Server | `scripts/polyglot.sh` |
-| [SDK playground](#sdk-playground) | You want to author a small workflow and activity in one SDK | `scripts/playground php`, `python`, `rust`, or `go` (preview) |
+| [SDK playground](#sdk-playground) | You want to author a small workflow and activity in one SDK | `scripts/playground go` (preview), `php`, `python`, or `rust` |
 | [Existing Server](#php-against-an-existing-server) | You want to run a playground worker against your self-hosted Server | `scripts/playground php --runtime managed` |
 | [Embedded Laravel](#embedded-laravel) | Laravel owns workflow execution and storage | `composer run dev` |
 
@@ -174,10 +174,10 @@ larger directional runtime matrix.
 Use the same interface for each first-party SDK:
 
 ```bash
+scripts/playground go
 scripts/playground php
 scripts/playground python
 scripts/playground rust
-scripts/playground go
 ```
 
 Each command creates editable source under `.playground/<language>`, starts an
@@ -306,7 +306,7 @@ tests under [tests/Feature/Workflows](tests/Feature/Workflows).
 | --- | --- |
 | `app/Workflows/` | Embedded Laravel examples |
 | `polyglot/` | Service-mode workers and Compose topology |
-| `playground/` | PHP, Python, Rust, and Go authoring templates |
+| `playground/` | Go, PHP, Python, and Rust authoring templates |
 | `scripts/polyglot.sh` | Featured PHP to Python to Rust run |
 | `scripts/playground` | Symmetric SDK authoring runner |
 | `.devcontainer/` | Prepared Codespaces development image |
