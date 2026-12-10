@@ -1,0 +1,29 @@
+[package]
+name = "orders"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+# Keep `app` as the library name when renaming the package.
+[lib]
+name = "app"
+
+[dependencies]
+durable-workflow-laravel = "0.6.0"
+laravel-rust = { version = "=0.3.0", default-features = false, features = ["minijinja"] }
+mimalloc = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+
+# Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Workflow and activity handlers return the SDK's `Result`, whose error is large by design.
+[lints.clippy]
+result_large_err = "allow"

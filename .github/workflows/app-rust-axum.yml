@@ -1,0 +1,70 @@
+name: app rust-axum
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - apps/rust-axum/**
+      - apps/*.py
+      - apps/compose.yaml
+      - scripts/dev
+      - .github/workflows/app-rust-axum.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-rust-axum-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    name: rust-axum order scenario on the pinned Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_PROJECT_NAME: app-rust-axum-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Select authenticated dependency trust
+        uses: durable-workflow/.github/.github/actions/bootstrap-patched-pip@a356fa8795c45c8d6ea1deea699f61e603145ba2 # clean-trust
+        with:
+          clients: pip,python,cargo
+
+      # The app's minimum supported Rust version.
+      - name: Install Rust 1.86
+        run: |
+          rustup toolchain install 1.86.0 --profile minimal
+          rustup default 1.86.0
+      # Pull requests from forks build without the cache.
+      - name: Cache Cargo downloads and the build
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            apps/rust-axum/target
+          key: app-rust-axum-${{ github.event_name }}-${{ runner.os }}-rust-1.86.0-${{ hashFiles('apps/rust-axum/Cargo.lock') }}
+          restore-keys: app-rust-axum-${{ github.event_name }}-${{ runner.os }}-rust-1.86.0-
+
+      - name: Build the app
+        working-directory: apps/rust-axum
+        run: cargo build --locked
+
+      - name: Run the order scenario
+        run: scripts/dev test rust-axum
+
+      - name: Remove the Server
+        if: always()
+        run: scripts/dev reset

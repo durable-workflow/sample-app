@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Build and run the app: one process serves HTTP on $PORT and runs the worker.
+# SIGTERM or Ctrl+C stops both.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+exec cargo run --locked
