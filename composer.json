@@ -16,7 +16,7 @@
         "durable-workflow/workflow": "^2.51.0",
         "laravel/ai": "^0.6.0",
         "laravel/framework": "^13.43.0",
-        "laravel/mcp": "^0.6.0",
+        "laravel/mcp": "^1.3.0",
         "laravel/tinker": "^3.0"
     },
     "require-dev": {
@@ -77,6 +77,14 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-88pq-9bwm-q4nh": {
+                    "apply": "all",
+                    "reason": "SSRF in the laravel/mcp client's OAuth discovery; every release >=0.8.0 is affected and none is fixed. The sample app only serves MCP (Laravel\\Mcp\\Server) and never runs the client. Remove when laravel/mcp ships a fix."
+                }
+            }
         }
     },
     "minimum-stability": "stable",
