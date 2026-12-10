@@ -1,0 +1,78 @@
+name: app go-laravel
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - apps/go-laravel/**
+      - apps/*.py
+      - apps/compose.yaml
+      - scripts/dev
+      - .devcontainer/docker/Dockerfile
+      - .github/workflows/app-go-laravel.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-go-laravel-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scenario:
+    name: go-laravel order scenario on the pinned Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE_PROJECT_NAME: app-go-laravel-${{ github.run_id }}-${{ github.run_attempt }}
+      GOPROXY: https://proxy.golang.org
+      GOSUMDB: sum.golang.org
+      GOTOOLCHAIN: local
+      LARAVEL_CLI_VERSION: 0.5.2
+      LARAVEL_CLI_SHA256: 837225f490ed5ae5e698a753eaa761b29e500c4e718c97bfab1ba0fda6dd281e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the development image's Go toolchain
+        run: |
+          image=$(awk '/^FROM golang:.* AS go-tools$/ {print $2}' .devcontainer/docker/Dockerfile)
+          container=$(docker create "$image")
+          trap 'docker rm "$container" >/dev/null' EXIT
+          docker cp "$container:/usr/local/go" "$RUNNER_TEMP/go"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.23.4'
+      - name: Verify Node before running application tooling
+        run: node docker/verify-node-trust.mjs
+
+      - name: Install the pinned Laravel CLI
+        run: |
+          archive="laravel-cli-x86_64-unknown-linux-gnu.tar.xz"
+          curl --proto "=https" --tlsv1.2 -fsSLo "$RUNNER_TEMP/$archive" \
+            "https://github.com/laravel/cli-releases/releases/download/v${LARAVEL_CLI_VERSION}/$archive"
+          echo "$LARAVEL_CLI_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/laravel-cli"
+          tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/laravel-cli" --strip-components 1
+          echo "$RUNNER_TEMP/laravel-cli" >> "$GITHUB_PATH"
+
+      - name: Vet and build the app
+        working-directory: apps/go-laravel
+        run: |
+          laravel --version
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go build -o /dev/null .
+
+      - name: Run the order scenario
+        run: scripts/dev test go-laravel
+
+      - name: Stop the Server
+        if: always()
+        run: scripts/dev down

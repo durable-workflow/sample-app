@@ -1,0 +1,132 @@
+package main
+
+import (
+	"errors"
+	"time"
+
+	dw "go.durable-workflow.com/sdk"
+	"go.durable-workflow.com/sdk/worker"
+	"go.durable-workflow.com/sdk/workflow"
+)
+
+// app names this app in every order view.
+const app = "go-nethttp"
+
+// Orders of this amount or more wait for a person to approve them.
+const approvalThresholdCents = 10000
+
+type Order struct {
+	OrderID                string `json:"order_id"`
+	Item                   string `json:"item"`
+	Quantity               int    `json:"quantity"`
+	AmountCents            int    `json:"amount_cents"`
+	ApprovalTimeoutSeconds int    `json:"approval_timeout_seconds"`
+}
+
+type OrderView struct {
+	OrderID       string  `json:"order_id"`
+	Stage         string  `json:"stage"`
+	ReservationID *string `json:"reservation_id"`
+	PaymentID     *string `json:"payment_id"`
+	App           string  `json:"app"`
+}
+
+type Decision struct {
+	Approved bool `json:"approved"`
+}
+
+const (
+	stageReserving        = "reserving"
+	stageAwaitingApproval = "awaiting_approval"
+	stageCharging         = "charging"
+	stageCompleted        = "completed"
+	stageRejected         = "rejected"
+	stageExpired          = "expired"
+)
+
+// The names the Server knows the workflow, its activities, the approval
+// signal and the status query by.
+var (
+	orderApproval    = dw.Workflow[Order, OrderView]("orders.approval")
+	reserveInventory = dw.Activity[Order, string]("orders.reserve_inventory")
+	chargePayment    = dw.Activity[Order, string]("orders.charge_payment")
+	releaseInventory = dw.Activity[Reservation, dw.Unit]("orders.release_inventory")
+	approval         = dw.Signal[Decision]("approval")
+	status           = dw.Query[dw.Unit, OrderView]("status")
+)
+
+// orderState is the workflow's state. The approval signal and the status
+// query reach it through the workflow context.
+type orderState struct {
+	view     OrderView
+	decision *Decision
+}
+
+type stateKey struct{}
+
+// approveOrder is the workflow. Each activity call and the approval wait are
+// recorded by the Server, so a restarted worker resumes where it stopped.
+func approveOrder(ctx workflow.Context, order Order) (OrderView, error) {
+	state := &orderState{view: OrderView{OrderID: order.OrderID, Stage: stageReserving, App: app}}
+	ctx = workflow.WithValue(ctx, stateKey{}, state)
+
+	reservationID, err := workflow.CallActivity(ctx, reserveInventory, order)
+	if err != nil {
+		return OrderView{}, err
+	}
+	state.view.ReservationID = &reservationID
+
+	if order.AmountCents >= approvalThresholdCents {
+		state.view.Stage = stageAwaitingApproval
+		// A durable timer bounds the wait: it fires on time even if no
+		// worker is running when the window closes.
+		decided, err := workflow.AwaitCondition(ctx, workflow.ConditionOptions{
+			Key:      "approval",
+			Revision: "v1",
+			Timeout:  time.Duration(order.ApprovalTimeoutSeconds) * time.Second,
+		}, func() bool { return state.decision != nil })
+		if err != nil {
+			return OrderView{}, err
+		}
+		if !decided || !state.decision.Approved {
+			if _, err := workflow.CallActivity(ctx, releaseInventory, Reservation{ReservationID: reservationID}); err != nil {
+				return OrderView{}, err
+			}
+			state.view.Stage = stageRejected
+			if !decided {
+				state.view.Stage = stageExpired
+			}
+			return state.view, nil
+		}
+	}
+
+	state.view.Stage = stageCharging
+	paymentID, err := workflow.CallActivity(ctx, chargePayment, order)
+	if err != nil {
+		return OrderView{}, err
+	}
+	state.view.PaymentID = &paymentID
+	state.view.Stage = stageCompleted
+	return state.view, nil
+}
+
+// register adds the workflow, its signal and query, and the activities to a
+// worker's registry.
+func register(registry *worker.Registry) error {
+	return errors.Join(
+		worker.RegisterWorkflow(registry, orderApproval, approveOrder),
+		worker.RegisterSignal(registry, orderApproval, approval, func(ctx workflow.Context, decision Decision) error {
+			state := ctx.Value(stateKey{}).(*orderState)
+			if state.decision == nil { // the first decision stands
+				state.decision = &decision
+			}
+			return nil
+		}),
+		worker.RegisterQuery(registry, orderApproval, status, func(ctx workflow.ReadOnlyContext, _ dw.Unit) (OrderView, error) {
+			return ctx.Value(stateKey{}).(*orderState).view, nil
+		}),
+		worker.RegisterActivity(registry, reserveInventory, ReserveInventory),
+		worker.RegisterActivity(registry, chargePayment, ChargePayment),
+		worker.RegisterActivity(registry, releaseInventory, ReleaseInventory),
+	)
+}

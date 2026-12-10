@@ -1,0 +1,12 @@
+{
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "concurrently --kill-others --names server,workflow --prefix-colors blue,yellow \"npm run dev:server\" \"npm run dev:workflow\"",
+        "dev:server": "go run github.com/air-verse/air@v1.67.4",
+        "dev:workflow": "go run github.com/air-verse/air@v1.67.4 -tmp_dir storage/framework/air-workflow -build.args_bin durable-workflow:work,--supervised"
+    },
+    "devDependencies": {
+        "concurrently": "^10.0.6"
+    }
+}
