@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the authored-source PHP, Python, Rust, and Go playground evidence set."""
+"""Validate the authored-source Go, PHP, Python, and Rust playground evidence set."""
 
 from __future__ import annotations
 

@@ -142,7 +142,7 @@ ARG VCS_REF=unknown
 ARG DURABLE_WORKFLOW_CLI_VERSION
 
 LABEL org.opencontainers.image.title="Durable Workflow Sample App development container" \
-    org.opencontainers.image.description="PHP, Python, Rust, Go, Docker, dw, Node, Composer, and Chromium environment for the Durable Workflow Sample App" \
+    org.opencontainers.image.description="Go, PHP, Python, Rust, Docker, dw, Node, Composer, and Chromium environment for the Durable Workflow Sample App" \
     org.opencontainers.image.source="https://github.com/durable-workflow/sample-app" \
     org.opencontainers.image.revision="${VCS_REF}" \
     org.opencontainers.image.licenses="MIT"
