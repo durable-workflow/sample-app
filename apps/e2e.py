@@ -53,7 +53,7 @@ def wait_until_ready(base: str, seconds: float) -> None:
             if status == 200:
                 return
             last = f"HTTP {status}"
-        except (OSError, urllib.error.URLError) as error:
+        except OSError as error:  # includes URLError
             last = str(error)
         time.sleep(1)
     raise Failure(f"{base}/healthz was not ready after {seconds:.0f}s: {last}")
