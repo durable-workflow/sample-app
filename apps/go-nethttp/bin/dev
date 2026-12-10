@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Builds the app, then runs the web server and the worker until SIGTERM or Ctrl+C.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+go build -o build/go-nethttp .
+
+build/go-nethttp worker &
+worker=$!
+build/go-nethttp serve &
+server=$!
+
+trap 'kill -TERM "$worker" "$server" 2>/dev/null || true; wait' EXIT
+trap 'exit 0' INT TERM
+wait -n

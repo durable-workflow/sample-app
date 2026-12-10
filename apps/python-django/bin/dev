@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Install the pinned dependencies into .venv, then run Django's development
+# server and the Durable Workflow worker until SIGINT or SIGTERM.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+if [[ ! -x .venv/bin/python ]]; then
+  python3 -m venv .venv
+fi
+.venv/bin/python -m pip install --quiet --disable-pip-version-check --require-hashes -r requirements.txt
+
+.venv/bin/python manage.py run_worker &
+worker=$!
+# --noreload keeps runserver to one process; restart bin/dev after editing code,
+# since the worker has to restart to load new workflow code anyway.
+.venv/bin/python manage.py runserver --noreload "0.0.0.0:${PORT:-8004}" &
+web=$!
+
+trap 'kill -TERM "$web" "$worker" 2>/dev/null || true' INT TERM
+# Exit when either process stops, and take the other one down with it.
+status=0
+wait -n "$web" "$worker" || status=$?
+kill -TERM "$web" "$worker" 2>/dev/null || true
+wait "$web" "$worker" 2>/dev/null || true
+exit "$status"
