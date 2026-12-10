@@ -45,9 +45,18 @@ jobs:
         run: |
           rustup toolchain install 1.86.0 --profile minimal
           rustup default 1.86.0
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Pull requests from forks build without the cache.
+      - name: Cache Cargo downloads and the build
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          workspaces: apps/rust-axum -> target
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            apps/rust-axum/target
+          key: app-rust-axum-${{ github.event_name }}-${{ runner.os }}-rust-1.86.0-${{ hashFiles('apps/rust-axum/Cargo.lock') }}
+          restore-keys: app-rust-axum-${{ github.event_name }}-${{ runner.os }}-rust-1.86.0-
 
       - name: Build the app
         working-directory: apps/rust-axum
