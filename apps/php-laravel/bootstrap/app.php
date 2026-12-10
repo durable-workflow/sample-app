@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(fn ($request) => $request->expectsJson() || $request->is('orders*'));
 
         // The Server answers 404 for a workflow ID it doesn't know: an unknown order.
+        $exceptions->report(fn (ServerException $exception) => $exception->status === 404 ? false : null);
         $exceptions->render(fn (ServerException $exception) => $exception->status === 404
             ? response()->json(['message' => 'Order not found.'], 404)
             : null);
