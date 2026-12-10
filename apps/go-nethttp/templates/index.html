@@ -33,7 +33,7 @@
 
   <script>
     const list = document.getElementById("orders");
-    const final = ["completed", "rejected", "expired"];
+    const final = new Set(["completed", "rejected", "expired"]);
 
     async function call(method, path, body) {
       const response = await fetch(path, {
@@ -49,7 +49,7 @@
       row.querySelector(".stage").textContent = order.stage;
       row.querySelector(".ids").textContent = [order.reservation_id, order.payment_id].filter(Boolean).join(" · ");
       row.querySelectorAll("button").forEach((b) => (b.hidden = order.stage !== "awaiting_approval"));
-      if (!final.includes(order.stage)) setTimeout(() => watch(id, row), 1000);
+      if (!final.has(order.stage)) setTimeout(() => watch(id, row), 1000);
     }
 
     document.getElementById("order").addEventListener("submit", async (event) => {
