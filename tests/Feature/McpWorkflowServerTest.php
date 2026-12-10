@@ -90,14 +90,15 @@ class McpWorkflowServerTest extends TestCase
 
         $initialize
             ->assertOk()
-            ->assertHeader('MCP-Session-Id')
             ->assertJsonPath('result.serverInfo.name', 'Durable Workflow');
 
+        // laravel/mcp 1.x serves MCP statelessly and issues no session ID; the
+        // transport makes MCP-Session-Id optional, so forward one only if issued.
+        $headers = ['Accept' => 'application/json, text/event-stream'];
         $session = $initialize->headers->get('MCP-Session-Id');
-        $headers = [
-            'Accept' => 'application/json, text/event-stream',
-            'MCP-Session-Id' => $session,
-        ];
+        if (is_string($session) && $session !== '') {
+            $headers['MCP-Session-Id'] = $session;
+        }
 
         $this->json('POST', '/mcp/workflows', [
             'jsonrpc' => '2.0',
