@@ -1,0 +1,158 @@
+"""Check one app against the shared order-approval contract in apps/README.md.
+
+Usage: python3 -I apps/e2e.py http://localhost:8005 --app rust-axum --approval-timeout 8
+
+Standard library only, so it runs anywhere the apps do.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+from typing import Any
+
+STAGES = {"reserving", "awaiting_approval", "charging", "completed", "rejected", "expired"}
+FINAL = {"completed", "rejected", "expired"}
+
+
+class Failure(Exception):
+    pass
+
+
+def request(base: str, method: str, path: str, body: Any = None) -> tuple[int, Any]:
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(base + path, data=data, method=method)
+    req.add_header("Accept", "application/json")
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as response:
+            status, raw, kind = response.status, response.read(), response.headers.get("Content-Type", "")
+    except urllib.error.HTTPError as error:
+        status, raw, kind = error.code, error.read(), error.headers.get("Content-Type", "")
+    if "json" in kind and raw:
+        return status, json.loads(raw)
+    return status, raw.decode(errors="replace")
+
+
+def expect(condition: bool, message: str) -> None:
+    if not condition:
+        raise Failure(message)
+
+
+def wait_until_ready(base: str, seconds: float) -> None:
+    deadline = time.monotonic() + seconds
+    last = "no response"
+    while time.monotonic() < deadline:
+        try:
+            status, _ = request(base, "GET", "/healthz")
+            if status == 200:
+                return
+            last = f"HTTP {status}"
+        except (OSError, urllib.error.URLError) as error:
+            last = str(error)
+        time.sleep(1)
+    raise Failure(f"{base}/healthz was not ready after {seconds:.0f}s: {last}")
+
+
+def place(base: str, amount_cents: int) -> str:
+    status, body = request(base, "POST", "/orders", {"item": "lamp", "quantity": 2, "amount_cents": amount_cents})
+    expect(status == 202, f"POST /orders returned {status}: {body}")
+    expect(isinstance(body, dict), f"POST /orders did not return JSON: {body}")
+    for key in ("order_id", "workflow_id", "run_id"):
+        expect(isinstance(body.get(key), str) and body[key] != "", f"POST /orders lacks {key}: {body}")
+    expect(body["workflow_id"] == f"order-{body['order_id']}", f"workflow ID is not order-<order_id>: {body}")
+    return body["order_id"]
+
+
+def view(base: str, order_id: str, app: str) -> dict[str, Any]:
+    status, body = request(base, "GET", f"/orders/{order_id}")
+    expect(status == 200, f"GET /orders/{order_id} returned {status}: {body}")
+    expect(isinstance(body, dict), f"GET /orders/{order_id} did not return JSON: {body}")
+    expect(body.get("order_id") == order_id, f"order view has the wrong order_id: {body}")
+    expect(body.get("stage") in STAGES, f"order view has an unknown stage: {body}")
+    expect(body.get("app") == app, f"order view app is {body.get('app')!r}, expected {app!r}")
+    for key in ("reservation_id", "payment_id"):
+        expect(key in body and (body[key] is None or isinstance(body[key], str)), f"order view lacks {key}: {body}")
+    return body
+
+
+def wait_for(base: str, order_id: str, app: str, stages: set[str], seconds: float) -> dict[str, Any]:
+    deadline = time.monotonic() + seconds
+    current: dict[str, Any] = {}
+    while time.monotonic() < deadline:
+        current = view(base, order_id, app)
+        if current["stage"] in stages:
+            return current
+        expect(current["stage"] not in FINAL, f"order {order_id} closed as {current['stage']}, expected {sorted(stages)}")
+        time.sleep(0.5)
+    raise Failure(f"order {order_id} stayed {current.get('stage')!r}, expected {sorted(stages)} within {seconds:.0f}s")
+
+
+def decide(base: str, order_id: str, approved: bool) -> None:
+    status, body = request(base, "POST", f"/orders/{order_id}/approval", {"approved": approved})
+    expect(status == 202, f"approval returned {status}: {body}")
+    expect(body == {"order_id": order_id, "approved": approved}, f"approval body is {body}")
+
+
+def run(base: str, app: str, approval_timeout: float) -> None:
+    wait_until_ready(base, 300)
+    status, page = request(base, "GET", "/")
+    expect(status == 200 and isinstance(page, str) and "<" in page, f"GET / did not return HTML ({status})")
+
+    small = place(base, 2500)
+    done = wait_for(base, small, app, {"completed"}, 60)
+    expect(done["reservation_id"] and done["payment_id"], f"a small order completes with both IDs: {done}")
+    print(f"small order completed: {small}")
+
+    approved = place(base, 25000)
+    wait_for(base, approved, app, {"awaiting_approval"}, 60)
+    decide(base, approved, True)
+    done = wait_for(base, approved, app, {"completed"}, 60)
+    expect(done["reservation_id"] and done["payment_id"], f"an approved order completes with both IDs: {done}")
+    print(f"approved order completed: {approved}")
+
+    rejected = place(base, 25000)
+    wait_for(base, rejected, app, {"awaiting_approval"}, 60)
+    decide(base, rejected, False)
+    done = wait_for(base, rejected, app, {"rejected"}, 60)
+    expect(done["reservation_id"] and done["payment_id"] is None, f"a rejected order is not charged: {done}")
+    print(f"rejected order released: {rejected}")
+
+    expired = place(base, 25000)
+    wait_for(base, expired, app, {"awaiting_approval"}, 60)
+    done = wait_for(base, expired, app, {"expired"}, approval_timeout + 60)
+    expect(done["payment_id"] is None, f"an expired order is not charged: {done}")
+    print(f"unapproved order expired: {expired}")
+
+    for method, path, body in (
+        ("GET", "/orders/does-not-exist", None),
+        ("POST", "/orders/does-not-exist/approval", {"approved": True}),
+    ):
+        status, _ = request(base, method, path, body)
+        expect(status == 404, f"{method} {path} returned {status}, expected 404")
+    status, _ = request(base, "POST", "/orders", {"item": "", "quantity": 0, "amount_cents": -1})
+    expect(status == 422, f"invalid order input returned {status}, expected 422")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("base_url")
+    parser.add_argument("--app", required=True, help="the app's directory name under apps/")
+    parser.add_argument("--approval-timeout", type=float, required=True)
+    arguments = parser.parse_args()
+    try:
+        run(arguments.base_url.rstrip("/"), arguments.app, arguments.approval_timeout)
+    except Failure as failure:
+        print(f"FAIL {arguments.app}: {failure}", file=sys.stderr)
+        return 1
+    print(f"PASS {arguments.app}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
