@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "bfe798a5a1634ed3ecb6830be9cdc75e",
+    "content-hash": "2f6b5dc7f09125e4d2deb5aa1751e9db",
     "packages": [
         {
             "name": "apache/avro",
@@ -652,16 +652,16 @@
         },
         {
             "name": "durable-workflow/waterline",
-            "version": "2.25.6",
+            "version": "2.25.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/durable-workflow/waterline.git",
-                "reference": "700f63246a73ea5eae158c00180cab45c73fdb80"
+                "reference": "8c061ff883de6dc5b93fb7617560c4e659453213"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/durable-workflow/waterline/zipball/700f63246a73ea5eae158c00180cab45c73fdb80",
-                "reference": "700f63246a73ea5eae158c00180cab45c73fdb80",
+                "url": "https://api.github.com/repos/durable-workflow/waterline/zipball/8c061ff883de6dc5b93fb7617560c4e659453213",
+                "reference": "8c061ff883de6dc5b93fb7617560c4e659453213",
                 "shasum": ""
             },
             "require": {
@@ -673,7 +673,7 @@
             },
             "require-dev": {
                 "durable-workflow/sdk": "3.35.0",
-                "durable-workflow/workflow": "2.27.0",
+                "durable-workflow/workflow": "2.51.0",
                 "fakerphp/faker": "^1.9.1",
                 "mockery/mockery": "^1.4.4",
                 "orchestra/testbench": "^10.11",
@@ -698,7 +698,7 @@
                     "dev-main": "2.20.x-dev"
                 },
                 "durable-workflow": {
-                    "product-train": "2.25.6",
+                    "product-train": "2.25.7",
                     "service-capacity-evidence": {
                         "schema": "durable-workflow.v2.namespace-capacity-evidence",
                         "schema-version": 1,
@@ -728,10 +728,10 @@
             "description": "Operational UI for Durable Workflow across embedded and service-mode deployments.",
             "support": {
                 "issues": "https://github.com/durable-workflow/waterline/issues",
-                "source": "https://github.com/durable-workflow/waterline/tree/2.25.6"
+                "source": "https://github.com/durable-workflow/waterline/tree/2.25.7"
             },
-            "time": "2026-12-09T07:30:48+00:00",
-            "published-time": "2026-12-09T07:31:02+00:00"
+            "time": "2026-12-10T20:21:49+00:00",
+            "published-time": "2026-12-10T20:22:32+00:00"
         },
         {
             "name": "durable-workflow/workflow",
