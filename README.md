@@ -64,8 +64,8 @@ are accepted.
 
 Before reusing a database from an older Server, stop every Server process and
 back up the database and external payload storage. Follow the selected release's
-[3.51.0 release notes](https://github.com/durable-workflow/server/blob/3.51.0/docs/releases/3.51.0.md)
-and the [native schema-upgrade procedure](https://github.com/durable-workflow/server/blob/3.51.0/docs/native-crate.md#native-schema-upgrades).
+[3.51.1 release notes](https://github.com/durable-workflow/server/blob/3.51.1/docs/releases/3.51.1.md)
+and the [native schema-upgrade procedure](https://github.com/durable-workflow/server/blob/3.51.1/docs/native-crate.md#native-schema-upgrades).
 Run `schema-upgrade` before starting the new image when the schema changes.
 Rolling back across a schema upgrade requires restoring the backup. For a clean
 example install alongside the existing data, use a separate Compose project.
