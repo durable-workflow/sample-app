@@ -80,15 +80,16 @@ run_app() { # app
 }
 
 test_app() { # app
-  local directory pid status=0
+  local directory status=0
   directory="$root/apps/$(app_field "$1" directory)"
   app_environment "$1"
   # A short approval window lets the scenario prove the expiry path quickly.
   export ORDER_APPROVAL_TIMEOUT_SECONDS="${ORDER_APPROVAL_TIMEOUT_SECONDS:-8}"
   up
   (cd "$directory" && exec setsid bin/dev) &
-  pid=$!
-  trap 'kill -TERM -- "-$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+  # Global, not local: the EXIT trap runs after this function returns.
+  app_pid=$!
+  trap 'kill -TERM -- "-$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true' EXIT
   python3 -I "$root/apps/e2e.py" "http://localhost:$PORT" \
     --app "$1" --approval-timeout "$ORDER_APPROVAL_TIMEOUT_SECONDS" || status=$?
   return "$status"
