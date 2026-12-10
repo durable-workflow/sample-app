@@ -41,13 +41,6 @@ def require_binary_yaml(source):
         assert arguments[arguments.index("--only-binary") + 1] == ":all:", "YAML installation allows source builds"
 
 
-def require_nonroot_production(source):
-    final = re.split(r"^FROM ", source, flags=re.MULTILINE)[-1]
-    users = re.findall(r"^USER (\S+)", final, re.MULTILINE)
-    assert users, "Production runtime runs as root"
-    assert users[-1].split(":")[0] not in ("root", "0"), "Production runtime runs as root"
-
-
 class SourceSecurityBoundaryTests(unittest.TestCase):
     def test_every_reported_installer_restricts_initial_and_redirect_protocols(self):
         for path, url in DOWNLOADS.items():
@@ -77,26 +70,6 @@ class SourceSecurityBoundaryTests(unittest.TestCase):
         self.assertNotEqual(source, changed)
         with self.assertRaisesRegex(AssertionError, "source builds"):
             require_binary_yaml(changed)
-
-    def test_production_entrypoint_inherits_a_nonroot_user(self):
-        require_nonroot_production((ROOT / "Dockerfile").read_text())
-
-    def test_production_user_cannot_be_removed_or_overridden_with_root(self):
-        source = (ROOT / "Dockerfile").read_text()
-        for changed in (re.sub(r"^USER .*\n", "", source, flags=re.MULTILINE), source + "\nUSER root\n"):
-            with self.subTest(changed=changed[-40:]):
-                with self.assertRaisesRegex(AssertionError, "runs as root"):
-                    require_nonroot_production(changed)
-
-    def test_nonroot_browser_and_application_state_have_writable_locations(self):
-        source = (ROOT / "Dockerfile").read_text()
-        final = re.split(r"^FROM ", source, flags=re.MULTILINE)[-1]
-        self.assertIn("HOME=/home/www-data", final)
-        self.assertIn("PLAYWRIGHT_BROWSERS_PATH=/ms-playwright", final)
-        self.assertIn('mkdir -p /app/videos "$HOME" "$PLAYWRIGHT_BROWSERS_PATH"', final)
-        self.assertRegex(final, r'chown -R www-data:www-data /app "\$HOME" "\$PLAYWRIGHT_BROWSERS_PATH"')
-        self.assertLess(final.index("PLAYWRIGHT_BROWSERS_PATH="), final.index("playwright install"))
-        self.assertLess(final.index("chown -R"), final.index("USER www-data"))
 
 
 if __name__ == "__main__":

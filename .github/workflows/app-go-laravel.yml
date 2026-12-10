@@ -1,25 +1,13 @@
 name: app go-laravel
 
+# ci.yml calls this for every push and pull request; run it alone from the
+# Actions tab.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-    paths:
-      - apps/go-laravel/**
-      - apps/*.py
-      - apps/compose.yaml
-      - scripts/dev
-      - .devcontainer/docker/Dockerfile
-      - .github/workflows/app-go-laravel.yml
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: app-go-laravel-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   scenario:

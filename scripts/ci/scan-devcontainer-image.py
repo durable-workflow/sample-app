@@ -13,7 +13,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import tomllib
 import uuid
 from urllib.parse import parse_qsl, unquote
 
@@ -29,49 +28,9 @@ def purl_key(value):
     return unquote(value.split("?", 1)[0].split("#", 1)[0])
 
 
-def expected_cargo_inventory(revision):
-    if not re.fullmatch(r"[a-f0-9]{40}", revision):
-        raise ValueError("Cargo inventory requires an exact source revision")
-    git = ["git", "-C", str(DIRECTORY.parents[1])]
-    ancestor = subprocess.run(git + ["merge-base", "--is-ancestor", revision, "HEAD"], capture_output=True)
-    if ancestor.returncode:
-        raise ValueError("Attested source revision is missing from checked-out history")
-    raw = subprocess.check_output(git + ["cat-file", "blob", f"{revision}:playground/templates/rust/Cargo.lock"])
-    packages = tomllib.loads(raw.decode())["package"]
-    return {"pkg:cargo/" + package["name"] + "@" + package["version"]
-            for package in packages if package.get("source")}, hashlib.sha256(raw).hexdigest()
-
-
-def verify_cargo_inventory(spdx, expected, lock_digest, policy):
+def verify_generator(spdx, policy):
     if policy["sbom_creator"] not in spdx.get("creationInfo", {}).get("creators", []):
         raise ValueError("Platform SBOM does not identify the pinned generator version")
-    files = [file for file in spdx.get("files", [])
-             if file.get("fileName", "").removeprefix("./").removeprefix("/") == policy["cargo_lock_path"]]
-    if len(files) != 1:
-        raise ValueError("SBOM must identify exactly one retained Cargo.lock file")
-    hashes = [checksum["checksumValue"] for checksum in files[0].get("checksums", [])
-              if checksum.get("algorithm") == "SHA256"]
-    if hashes != [lock_digest]:
-        raise ValueError("Attested Cargo.lock checksum disagrees with the source lock digest")
-    seen = set()
-    for package in spdx["packages"]:
-        for reference in package.get("externalRefs", []):
-            if reference.get("referenceType") != "purl" or not reference["referenceLocator"].startswith("pkg:cargo/"):
-                continue
-            key = purl_key(reference["referenceLocator"])
-            name, version = key.removeprefix("pkg:cargo/").rsplit("@", 1)
-            if name != package.get("name") or version != package.get("versionInfo"):
-                raise ValueError("Cargo package identity disagrees with its attested PURL")
-            # Installed SDK test fixtures can carry other legitimate lock graphs.
-            # They remain in the complete SPDX and are scanned by Trivy normally.
-            if package.get("sourceInfo") != policy["cargo_source"]:
-                continue
-            if key in seen:
-                raise ValueError("Authoritative Cargo inventory contains duplicate packages")
-            seen.add(key)
-    if not expected or seen != expected:
-        raise ValueError("Platform SBOM omitted or changed the authoritative Cargo lock inventory")
-    return len(seen)
 
 
 def scanner_spdx(spdx):
@@ -287,10 +246,9 @@ def scan(images, output, policy, expected_revision=None, cache_directory=None, t
         revisions = {identity["revision"] for identity in identities}
         if len(revisions) != 1:
             raise ValueError("Public platform source revisions disagree")
-        expected_cargo, cargo_lock_digest = expected_cargo_inventory(revisions.pop())
         summaries = []
         for architecture, spdx in platform_inputs.items():
-            cargo_packages = verify_cargo_inventory(spdx, expected_cargo, cargo_lock_digest, policy)
+            verify_generator(spdx, policy)
             sbom = work / f"{architecture}.spdx.json"
             converted, mappings = scanner_spdx(spdx)
             sbom.write_text(json.dumps(converted))
@@ -305,8 +263,7 @@ def scan(images, output, policy, expected_revision=None, cache_directory=None, t
             database = database_metadata(cache / "db/metadata.json")
             assessment = assess_report(report, spdx, policy)
             summaries.append(dict(assessment, platform="linux/" + architecture, database=database,
-                                  debian_source_mappings=mappings, cargo_packages=cargo_packages,
-                                  cargo_lock_sha256=cargo_lock_digest))
+                                  debian_source_mappings=mappings))
         summary = {"index_digest": index_digest, "scanner": policy["trivy_image"],
                    "identities": identities, "platforms": summaries}
         (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")

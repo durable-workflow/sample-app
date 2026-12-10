@@ -6,10 +6,15 @@
 #   scripts/dev <app>              start the Server, then that app and its worker
 #   scripts/dev test <app>         run the shared end-to-end scenario against an app
 #   scripts/dev down | reset       stop the Server (reset also deletes its data)
+#
+# A Server that already answers at DURABLE_WORKFLOW_SERVER_URL (default
+# http://localhost:8080), such as the Codespace's, is used instead of Compose.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 compose=(docker compose -f "$root/apps/compose.yaml")
+# Set by the caller: use that Server and never start one.
+external_server_url="${DURABLE_WORKFLOW_SERVER_URL:-}"
 
 # app (its directory under apps/) | port | stack
 apps=(
@@ -22,7 +27,7 @@ apps=(
 )
 
 usage() {
-  sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -53,11 +58,32 @@ resolve_images() {
   export DURABLE_WORKFLOW_WATERLINE_IMAGE="durableworkflow/waterline:${DURABLE_WORKFLOW_WATERLINE_VERSION}"
 }
 
+ready() { # url
+  curl --silent --fail --output /dev/null --connect-timeout 2 --max-time 5 "$1"
+}
+
 up() {
-  resolve_images
-  "${compose[@]}" up -d --wait server waterline
-  printf 'Server     http://localhost:%s\n' "${DURABLE_WORKFLOW_SERVER_PORT:-8080}"
-  printf 'Waterline  http://localhost:%s\n' "${DURABLE_WORKFLOW_WATERLINE_PORT:-8090}"
+  local server_url="${external_server_url:-http://localhost:${DURABLE_WORKFLOW_SERVER_PORT:-8080}}"
+  local waterline_url="http://localhost:${DURABLE_WORKFLOW_WATERLINE_PORT:-8090}"
+  local attempt
+  if [[ -n "$external_server_url" ]]; then
+    # A Server that is still starting, like the Codespace's, gets a minute.
+    for attempt in $(seq "${DURABLE_WORKFLOW_SERVER_WAIT_SECONDS:-60}"); do
+      ready "$server_url/api/ready" && break
+      if (( attempt == ${DURABLE_WORKFLOW_SERVER_WAIT_SECONDS:-60} )); then
+        printf 'dev: no ready Server at %s; unset DURABLE_WORKFLOW_SERVER_URL to start one with Docker Compose\n' "$server_url" >&2
+        exit 1
+      fi
+      sleep 1
+    done
+  elif ! ready "$server_url/api/ready"; then
+    resolve_images
+    "${compose[@]}" up -d --wait server waterline
+  fi
+  printf 'Server     %s\n' "$server_url"
+  if ready "$waterline_url/up"; then
+    printf 'Waterline  %s\n' "$waterline_url"
+  fi
 }
 
 app_environment() { # app

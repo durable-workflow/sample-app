@@ -1,16 +1,10 @@
-# Polyglot
+# Qualified artifact tuple
 
-The cross-SDK conformance experiments that lived here moved to
-[`durable-workflow/.github` `conformance/polyglot`](https://github.com/durable-workflow/.github/tree/main/conformance/polyglot).
-That includes the featured `PolyglotWorkflow` run (`scripts/polyglot.sh`), the
-`scripts/sdk-*.sh` experiments, their workers, Compose files and workflows.
+[`qualified-artifact-tuple.json`](qualified-artifact-tuple.json) pins the
+published Durable Workflow artifacts this repository runs: the Server image by
+digest, Waterline and the `dw` CLI, with the SDK and Workflow versions qualified
+alongside them. `scripts/dev` and the Codespace read it; the apps pin their own
+SDKs in their lock files.
 
-This directory keeps two files the Sample App still uses:
-
-| Path | Purpose |
-| --- | --- |
-| `qualified-artifact-tuple.json` | Published artifact versions for `scripts/dev`, `apps/`, the playground and the development image |
-| `service_mode/python_worker.py` | Python activity worker for the embedded app's `php artisan app:service-mode` quickstart |
-
-The conformance experiments keep their own copy of the tuple. Update both after
-a release.
+The cross-SDK conformance experiments that used to live in this directory are
+in [`durable-workflow/.github` `conformance/polyglot`](https://github.com/durable-workflow/.github/tree/main/conformance/polyglot).

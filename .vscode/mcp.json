@@ -1,8 +1,0 @@
-{
-  "servers": {
-    "Durable Workflow": {
-      "type": "http",
-      "url": "http://localhost/mcp/workflows"
-    }
-  }
-}

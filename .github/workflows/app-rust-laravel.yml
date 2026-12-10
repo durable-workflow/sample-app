@@ -1,24 +1,13 @@
 name: app rust-laravel
 
+# ci.yml calls this for every push and pull request; run it alone from the
+# Actions tab.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-    paths:
-      - apps/rust-laravel/**
-      - apps/*.py
-      - apps/compose.yaml
-      - scripts/dev
-      - .github/workflows/app-rust-laravel.yml
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: app-rust-laravel-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   e2e:

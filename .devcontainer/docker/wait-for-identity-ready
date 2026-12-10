@@ -11,7 +11,7 @@ local_passwd_file="${SAMPLE_APP_LOCAL_PASSWD_FILE:-/etc/passwd}"
 expected_uid="${SAMPLE_APP_UID:-}"
 
 if [[ -z "$expected_uid" ]]; then
-    expected_uid="$(awk -F: '$1 == "laravel" { print $3; exit }' "$local_passwd_file")"
+    expected_uid="$(awk -F: '$1 == "dev" { print $3; exit }' "$local_passwd_file")"
 fi
 
 if [[ ! "$timeout_seconds" =~ ^[1-9][0-9]*$ ]]; then
@@ -46,8 +46,8 @@ print_diagnostics() {
     echo 'Active startup stage:' >&2
     stat "$identity_stage_marker" >&2 || true
     sed -n '1,10p' "$identity_stage_marker" >&2 || true
-    echo 'Laravel identity:' >&2
-    timeout --kill-after=1s 2s id laravel >&2 || true
+    echo 'dev identity:' >&2
+    timeout --kill-after=1s 2s id dev >&2 || true
     echo 'Current identity:' >&2
     timeout --kill-after=1s 2s id >&2 || true
     echo 'Docker socket:' >&2

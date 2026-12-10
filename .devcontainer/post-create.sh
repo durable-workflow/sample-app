@@ -1,87 +1,58 @@
 #!/usr/bin/env bash
+# Runs once when the Codespace is created: checks the toolchains and waits for
+# the Server and Waterline that run beside the workspace.
 
 set -euo pipefail
 
 /usr/local/bin/wait-for-devcontainer-identity
 
-identity_readiness_marker=/run/sample-app/identity-ready
-expected_uid="$(sed -n 's/^uid=//p' "$identity_readiness_marker")"
-socket_gid="$(stat --format=%g /var/run/docker.sock)"
-
-if [[ "$(id -u)" != "$expected_uid" ]]; then
-    echo "Post-create started with UID $(id -u) before the prepared UID ${expected_uid} was available." >&2
-    exit 1
-fi
-
-if [[ " $(id -G) " != *" ${socket_gid} "* ]]; then
-    socket_group="$(awk -F: -v gid="$socket_gid" '$3 == gid { print $1; exit }' /etc/group)"
-    if [[ -z "$socket_group" ]]; then
-        echo "Docker socket group ${socket_gid} is unavailable after identity preparation." >&2
-        exit 1
-    fi
-
-    post_create_path="$(realpath "${BASH_SOURCE[0]}")"
-    printf -v quoted_post_create_path '%q' "$post_create_path"
-    exec sg "$socket_group" -c "exec ${quoted_post_create_path}"
-fi
+server_url="${DURABLE_WORKFLOW_SERVER_URL:-http://localhost:8080}"
+waterline_url="${DURABLE_WORKFLOW_WATERLINE_URL:-http://localhost:8090}"
 
 timestamp_ms() {
     date +%s%3N
 }
 
 run_step() {
-    local label="$1"
-    local started_ms
+    local label="$1" started_ms status
     shift
 
     started_ms="$(timestamp_ms)"
     printf '==> %s\n' "$label"
-
     if "$@"; then
         printf '<== %s (%sms)\n' "$label" "$(( $(timestamp_ms) - started_ms ))"
         return 0
     else
-        local status=$?
-        printf 'Codespaces setup failed during: %s\n' "$label" >&2
-        printf '%s\n' 'Review the command output above and the MySQL/Redis creation logs, then rebuild the container.' >&2
-
-        return "$status"
+        status=$?
     fi
+    printf 'Codespace setup failed while %s. Check the output above and the server or waterline container logs, then rebuild the container.\n' "$label" >&2
+    return "$status"
+}
+
+check_tools() {
+    local tool
+    for tool in go php composer python3 cargo rustc node npm laravel dw docker; do
+        command -v "$tool" >/dev/null || { printf 'Missing %s\n' "$tool" >&2; return 1; }
+    done
+    printf '%s\n' \
+        "$(go version)" \
+        "$(php -r 'echo "PHP ", PHP_VERSION;')" \
+        "$(python3 --version)" \
+        "$(rustc --version)" \
+        "Node $(node --version)"
+}
+
+wait_until_ready() { # url seconds
+    curl --fail --silent --show-error --output /dev/null \
+        --retry "$2" --retry-all-errors --retry-delay 1 --retry-max-time "$2" \
+        --connect-timeout 2 --max-time 5 "$1"
 }
 
 setup_started_ms="$(timestamp_ms)"
+run_step 'checking the Go, PHP, Python, Rust and Node toolchains' check_tools
+run_step "waiting for the Server at ${server_url}" wait_until_ready "${server_url}/api/ready" 180
+run_step "waiting for Waterline at ${waterline_url}" wait_until_ready "${waterline_url}/up" 120
 
-check_http_200() {
-    local url="$1"
-    local retries="$2"
-    local retry_window="$3"
-    local status
-
-    if ! status="$(curl --fail --silent --show-error --retry "$retries" \
-        --retry-all-errors --retry-delay 1 --retry-max-time "$retry_window" \
-        --connect-timeout 2 --max-time 5 --output /dev/null \
-        --write-out '%{http_code}' "$url")"; then
-        return 1
-    fi
-
-    if [[ "$status" != 200 ]]; then
-        printf 'Expected HTTP 200 from %s, received %s.\n' "$url" "$status" >&2
-        return 1
-    fi
-}
-
-run_step 'waiting for the Laravel container to finish starting' \
-    check_http_200 http://127.0.0.1/up 120 180
-run_step 'initializing Laravel, MySQL, Redis, npm, and Playwright' \
-    php artisan app:init \
-        --schema-path=.devcontainer/schema/mysql-schema.sql \
-        --no-interaction
-run_step 'checking the Laravel health endpoint' \
-    check_http_200 http://127.0.0.1/up 12 30
-run_step 'checking the Laravel welcome page' \
-    check_http_200 http://127.0.0.1/ 12 30
-run_step 'checking PHP, Python, Rust, Docker Compose, and dw playground tools' \
-    scripts/playground doctor
-
-printf 'Codespaces setup complete: Laravel and the PHP, Python, and Rust playgrounds are ready (%sms total).\n' \
-    "$(( $(timestamp_ms) - setup_started_ms ))"
+printf 'Codespace ready in %sms. Server %s, Waterline %s.\n' \
+    "$(( $(timestamp_ms) - setup_started_ms ))" "$server_url" "$waterline_url"
+printf 'Next: scripts/dev list, then scripts/dev <app>.\n'

@@ -1,0 +1,10 @@
+# The development image's build context: only the files its Dockerfile copies,
+# so locally built apps (target/, vendor/, node_modules/, .venv/) stay out.
+*
+!.central-apt-source/docker/apt/require-fixed-bookworm-apt.sh
+!.devcontainer/docker/
+!docker/brotli/
+!docker/go-tools/
+!docker/install-npm.sh
+!docker/python/
+!polyglot/qualified-artifact-tuple.json

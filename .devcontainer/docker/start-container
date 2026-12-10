@@ -8,8 +8,7 @@ docker_socket="${SAMPLE_APP_DOCKER_SOCKET:-/var/run/docker.sock}"
 local_group_file="${SAMPLE_APP_LOCAL_GROUP_FILE:-/etc/group}"
 local_passwd_file="${SAMPLE_APP_LOCAL_PASSWD_FILE:-/etc/passwd}"
 identity_operation_timeout_seconds="${SAMPLE_APP_IDENTITY_OPERATION_TIMEOUT_SECONDS:-15}"
-laravel_home="${SAMPLE_APP_LARAVEL_HOME:-/home/laravel}"
-prepared_playground_root="${SAMPLE_APP_PREPARED_PLAYGROUND_ROOT:-/opt/sample-app-playground}"
+dev_home="${SAMPLE_APP_DEV_HOME:-/home/dev}"
 
 publish_identity_stage() {
     local stage="$1"
@@ -50,52 +49,6 @@ run_bounded_identity_operation() {
     fi
 
     return "$status"
-}
-
-install_locked_composer_dependencies() {
-    local -a command_prefix=("$@")
-
-    if ! "${command_prefix[@]}" with-disposable-composer-state composer validate \
-        --strict \
-        --check-lock \
-        --no-check-all \
-        --no-interaction; then
-        printf 'Composer lock validation failed in %s. Regenerate and commit the lock file before rebuilding the Codespace.\n' \
-            "$PWD" >&2
-        return 1
-    fi
-
-    if [[ ! -s vendor/autoload.php ]]; then
-        printf 'Image-seeded Composer dependencies are missing in %s. Rebuild the Codespace to recreate its dependency volume.\n' \
-            "$PWD" >&2
-        return 1
-    fi
-
-    if ! "${command_prefix[@]}" with-disposable-composer-state composer install \
-        --prefer-dist \
-        --no-progress \
-        --no-interaction; then
-        printf 'Composer dependency installation failed in %s. Review the Composer error above, then rebuild the Codespace.\n' \
-            "$PWD" >&2
-        return 1
-    fi
-}
-
-prepare_project_permissions() {
-    local project_dir="$PWD"
-    local generated_dir
-
-    if ! gosu laravel test -w "$project_dir" \
-        || ! gosu laravel test -w "$project_dir/composer.json"; then
-        chown -R laravel:laravel "$project_dir"
-        return
-    fi
-
-    for generated_dir in "$project_dir/vendor" "$project_dir/node_modules"; do
-        if [[ -d "$generated_dir" ]] && ! gosu laravel test -w "$generated_dir"; then
-            chown -R laravel:laravel "$generated_dir"
-        fi
-    done
 }
 
 update_local_passwd_uid() {
@@ -147,7 +100,7 @@ update_local_passwd_uid() {
     fi
 }
 
-remap_laravel_uid() {
+remap_dev_uid() {
     local requested_uid="${SAMPLE_APP_UID:-}"
     local current_uid
     local current_gid
@@ -165,18 +118,18 @@ remap_laravel_uid() {
         return 1
     fi
 
-    current_uid="$(awk -F: '$1 == "laravel" { print $3; exit }' "$local_passwd_file")"
-    current_gid="$(awk -F: '$1 == "laravel" { print $4; exit }' "$local_passwd_file")"
+    current_uid="$(awk -F: '$1 == "dev" { print $3; exit }' "$local_passwd_file")"
+    current_gid="$(awk -F: '$1 == "dev" { print $4; exit }' "$local_passwd_file")"
     if [[ ! "$current_uid" =~ ^[1-9][0-9]*$ || ! "$current_gid" =~ ^[1-9][0-9]*$ ]]; then
-        echo "Local account file does not define laravel: ${local_passwd_file}." >&2
+        echo "Local account file does not define dev: ${local_passwd_file}." >&2
         return 1
     fi
     [[ "$requested_uid" != "$current_uid" ]] || return 0
 
-    publish_identity_stage remapping-laravel-uid
+    publish_identity_stage remapping-dev-uid
 
     existing_account="$(awk -F: -v uid="$requested_uid" '$3 == uid { print $1; exit }' "$local_passwd_file")"
-    if [[ -n "$existing_account" && "$existing_account" != "laravel" ]]; then
+    if [[ -n "$existing_account" && "$existing_account" != "dev" ]]; then
         echo "SAMPLE_APP_UID ${requested_uid} belongs to account ${existing_account}." >&2
         return 1
     fi
@@ -184,21 +137,21 @@ remap_laravel_uid() {
     # usermod --uid recursively re-owns the user's home. Updating this
     # container-local file directly keeps prefetched SDK caches off startup's
     # critical path; their stable group ownership provides continued access.
-    update_local_passwd_uid laravel "$requested_uid"
-    publish_identity_stage preparing-laravel-home
-    chown "${requested_uid}:${current_gid}" "$laravel_home"
-    if [[ -d "$laravel_home/.ssh" ]]; then
-        chown -R "${requested_uid}:${current_gid}" "$laravel_home/.ssh"
+    update_local_passwd_uid dev "$requested_uid"
+    publish_identity_stage preparing-dev-home
+    chown "${requested_uid}:${current_gid}" "$dev_home"
+    if [[ -d "$dev_home/.ssh" ]]; then
+        chown -R "${requested_uid}:${current_gid}" "$dev_home/.ssh"
     fi
 
     publish_identity_stage verifying-prepared-toolchain-access
     for prepared_path in \
-        "$laravel_home/.cargo" \
-        "$laravel_home/.composer" \
-        "$prepared_playground_root"; do
+        "$dev_home/.cargo" \
+        "$dev_home/.composer" \
+        "$dev_home/go"; do
         [[ -e "$prepared_path" ]] || continue
-        if ! gosu laravel test -r "$prepared_path" \
-            || ! gosu laravel test -w "$prepared_path"; then
+        if ! gosu dev test -r "$prepared_path" \
+            || ! gosu dev test -w "$prepared_path"; then
             echo "Prepared toolchain path is not accessible after the uid transition: ${prepared_path}. Rebuild the container image." >&2
             return 1
         fi
@@ -230,17 +183,17 @@ prepare_docker_socket_access() {
 
     publish_identity_stage adding-docker-socket-group
     run_bounded_identity_operation \
-        "Adding laravel to Docker socket group ${socket_group} (gid ${socket_gid})" \
-        usermod --append --groups "$socket_group" laravel
+        "Adding dev to Docker socket group ${socket_group} (gid ${socket_gid})" \
+        usermod --append --groups "$socket_group" dev
 
     publish_identity_stage verifying-docker-socket-access
     if ! run_bounded_identity_operation \
-        "Verifying laravel can read the Docker socket (gid ${socket_gid})" \
-        gosu laravel test -r "$docker_socket" \
+        "Verifying dev can read the Docker socket (gid ${socket_gid})" \
+        gosu dev test -r "$docker_socket" \
         || ! run_bounded_identity_operation \
-            "Verifying laravel can write the Docker socket (gid ${socket_gid})" \
-            gosu laravel test -w "$docker_socket"; then
-        echo "Docker socket access is not permission-safe for laravel (gid ${socket_gid})." >&2
+            "Verifying dev can write the Docker socket (gid ${socket_gid})" \
+            gosu dev test -w "$docker_socket"; then
+        echo "Docker socket access is not permission-safe for dev (gid ${socket_gid})." >&2
         return 1
     fi
 
@@ -257,9 +210,9 @@ publish_identity_readiness() {
 
     marker_directory="$(dirname "$identity_readiness_marker")"
     install -d -m 0755 -o 0 -g 0 "$marker_directory"
-    prepared_uid="$(awk -F: '$1 == "laravel" { print $3; exit }' "$local_passwd_file")"
+    prepared_uid="$(awk -F: '$1 == "dev" { print $3; exit }' "$local_passwd_file")"
     if [[ ! "$prepared_uid" =~ ^[1-9][0-9]*$ ]]; then
-        echo "Local account file does not define laravel: ${local_passwd_file}." >&2
+        echo "Local account file does not define dev: ${local_passwd_file}." >&2
         return 1
     fi
     marker_temporary="$(mktemp "${identity_readiness_marker}.XXXXXX")"
@@ -293,35 +246,18 @@ start_container() {
     runtime_uid="$(id -u)"
     if [[ "$runtime_uid" == "0" ]]; then
         initialize_identity_runtime
-        remap_laravel_uid
+        remap_dev_uid
         prepare_docker_socket_access
         publish_identity_readiness
 
         ssh-keygen -A
         sshd -t
+        /usr/sbin/sshd
 
-        prepare_project_permissions
-
-        if [[ -f composer.json ]]; then
-            install_locked_composer_dependencies gosu laravel
-        fi
-
-        if (( $# > 0 )); then
-            exec gosu laravel "$@"
-        fi
-
-        exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf
+        exec gosu dev "$@"
     fi
 
-    if [[ -f composer.json ]]; then
-        install_locked_composer_dependencies
-    fi
-
-    if (( $# > 0 )); then
-        exec "$@"
-    fi
-
-    exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf
+    exec "$@"
 }
 
 if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
