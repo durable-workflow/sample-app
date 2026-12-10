@@ -1,0 +1,23 @@
+"""Activities: the order's side effects. They run on the worker and may be retried.
+
+These simulate an inventory and a payment service by returning generated IDs.
+"""
+
+import uuid
+
+from durable_workflow import activity
+
+
+@activity.defn(name="orders.reserve_inventory")
+def reserve_inventory(order: dict) -> str:
+    return f"res-{uuid.uuid4().hex[:12]}"
+
+
+@activity.defn(name="orders.charge_payment")
+def charge_payment(order: dict) -> str:
+    return f"pay-{uuid.uuid4().hex[:12]}"
+
+
+@activity.defn(name="orders.release_inventory")
+def release_inventory(reservation_id: str) -> None:
+    pass

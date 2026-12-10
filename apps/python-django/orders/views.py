@@ -1,0 +1,97 @@
+import json
+import uuid
+
+from django.conf import settings
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render
+from django.views.decorators.http import require_GET, require_POST
+from durable_workflow.errors import SignalFailed, WorkflowNotFound
+
+from .client import durable_workflow_client, workflow_id
+
+CLOSED = {"completed", "failed", "terminated", "canceled", "cancelled", "timed_out", "continued"}
+
+
+@require_GET
+def index(request):
+    return render(request, "orders/index.html")
+
+
+@require_GET
+def healthz(request):
+    return HttpResponse("ok", content_type="text/plain")
+
+
+@require_POST
+async def place_order(request):
+    order = parse_order(request.body)
+    if order is None:
+        return JsonResponse({"error": "item, quantity >= 1 and amount_cents >= 0 are required"}, status=422)
+    order["order_id"] = uuid.uuid4().hex
+    order["approval_timeout_seconds"] = settings.ORDER_APPROVAL_TIMEOUT_SECONDS
+
+    async with durable_workflow_client() as client:
+        handle = await client.start_workflow(
+            workflow_type="orders.approval",
+            workflow_id=workflow_id(order["order_id"]),
+            task_queue=settings.DURABLE_WORKFLOW["TASK_QUEUE"],
+            input=[order],
+            # Give the run room to finish after the approval window closes.
+            run_timeout_seconds=order["approval_timeout_seconds"] + 600,
+            execution_timeout_seconds=order["approval_timeout_seconds"] + 600,
+        )
+    return JsonResponse(
+        {"order_id": order["order_id"], "workflow_id": handle.workflow_id, "run_id": handle.run_id},
+        status=202,
+    )
+
+
+@require_GET
+async def order_detail(request, order_id):
+    async with durable_workflow_client() as client:
+        order = client.get_workflow_handle(workflow_id(order_id))
+        try:
+            execution = await order.describe()
+            if execution.status in CLOSED:
+                return JsonResponse(await order.result())
+            # While it runs, the worker answers the query from the workflow's state.
+            receipt = await order.query("status")
+            return JsonResponse(receipt["result"])
+        except WorkflowNotFound:
+            return JsonResponse({"error": "order not found"}, status=404)
+
+
+@require_POST
+async def decide_approval(request, order_id):
+    try:
+        approved = json.loads(request.body)["approved"]
+    except (ValueError, KeyError, TypeError):
+        approved = None
+    if not isinstance(approved, bool):
+        return JsonResponse({"error": "approved must be true or false"}, status=422)
+
+    async with durable_workflow_client() as client:
+        order = client.get_workflow_handle(workflow_id(order_id))
+        try:
+            await order.signal("approval", [{"approved": approved}])
+        except WorkflowNotFound:
+            return JsonResponse({"error": "order not found"}, status=404)
+        except SignalFailed:
+            return JsonResponse({"error": "order is no longer awaiting a decision"}, status=409)
+    return JsonResponse({"order_id": order_id, "approved": approved}, status=202)
+
+
+def parse_order(body):
+    try:
+        data = json.loads(body)
+        item, quantity, amount_cents = data["item"], data["quantity"], data["amount_cents"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not (isinstance(item, str) and item.strip()):
+        return None
+    for number in (quantity, amount_cents):
+        if not isinstance(number, int) or isinstance(number, bool):
+            return None
+    if quantity < 1 or amount_cents < 0:
+        return None
+    return {"item": item.strip(), "quantity": quantity, "amount_cents": amount_cents}

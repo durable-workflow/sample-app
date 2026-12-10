@@ -1,0 +1,55 @@
+"""The order-approval workflow.
+
+Workflow code is replayed from history, so it stays deterministic: side effects
+go through activities, and waiting goes through the Server's durable timers.
+"""
+
+from durable_workflow import workflow
+
+APP = "python-django"
+APPROVAL_THRESHOLD_CENTS = 10_000
+
+
+@workflow.defn(name="orders.approval")
+class OrderApproval:
+    def __init__(self) -> None:
+        self.view: dict = {}
+        self.approved: bool | None = None
+
+    @workflow.signal("approval")
+    def approval(self, decision: dict) -> None:
+        self.approved = bool(decision["approved"])
+
+    @workflow.query("status")
+    def status(self) -> dict:
+        return self.view
+
+    def run(self, ctx, order: dict):
+        self.view = {
+            "order_id": order["order_id"],
+            "stage": "reserving",
+            "reservation_id": None,
+            "payment_id": None,
+            "app": APP,
+        }
+        reservation_id = yield ctx.schedule_activity("orders.reserve_inventory", [order])
+        self.view["reservation_id"] = reservation_id
+
+        if order["amount_cents"] >= APPROVAL_THRESHOLD_CENTS:
+            self.view["stage"] = "awaiting_approval"
+            # A durable timer bounds the wait: it fires on time even if the
+            # worker restarts. False means the window closed with no decision.
+            decided = yield ctx.wait_condition(
+                lambda: self.approved is not None,
+                key="approval",
+                timeout=order["approval_timeout_seconds"],
+            )
+            if not decided or not self.approved:
+                yield ctx.schedule_activity("orders.release_inventory", [reservation_id])
+                self.view["stage"] = "rejected" if decided else "expired"
+                return self.view
+
+        self.view["stage"] = "charging"
+        self.view["payment_id"] = yield ctx.schedule_activity("orders.charge_payment", [order])
+        self.view["stage"] = "completed"
+        return self.view

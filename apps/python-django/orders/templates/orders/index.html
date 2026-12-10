@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orders · Django + Durable Workflow</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    form, section { border: 1px solid #ccc; border-radius: 6px; padding: 1rem; margin-bottom: 1rem; }
+    label { display: block; margin-bottom: .5rem; }
+    input { margin-left: .5rem; }
+    dt { font-weight: 600; }
+    dd { margin: 0 0 .5rem; font-family: ui-monospace, monospace; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Orders</h1>
+  <p>Django with the Durable Workflow Python SDK. Orders of $100 or more wait for approval.</p>
+
+  <form id="place">
+    <label>Item <input name="item" value="lamp" required></label>
+    <label>Quantity <input name="quantity" type="number" min="1" value="1" required></label>
+    <label>Amount (cents) <input name="amount_cents" type="number" min="0" value="25000" required></label>
+    <button>Place order</button>
+  </form>
+
+  <section id="order" hidden>
+    <dl>
+      <dt>Order</dt><dd id="order-id"></dd>
+      <dt>Stage</dt><dd id="stage"></dd>
+      <dt>Reservation</dt><dd id="reservation"></dd>
+      <dt>Payment</dt><dd id="payment"></dd>
+    </dl>
+    <div id="decision" hidden>
+      <button data-approved="true">Approve</button>
+      <button data-approved="false">Reject</button>
+    </div>
+  </section>
+
+  <script>
+    const FINAL = ["completed", "rejected", "expired"];
+    let orderId = null;
+    let timer = null;
+
+    async function send(method, path, body) {
+      const response = await fetch(path, {
+        method,
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return response.json();
+    }
+
+    function show(view) {
+      document.getElementById("order").hidden = false;
+      document.getElementById("order-id").textContent = view.order_id;
+      document.getElementById("stage").textContent = view.stage;
+      document.getElementById("reservation").textContent = view.reservation_id ?? "—";
+      document.getElementById("payment").textContent = view.payment_id ?? "—";
+      document.getElementById("decision").hidden = view.stage !== "awaiting_approval";
+      if (FINAL.includes(view.stage)) clearInterval(timer);
+    }
+
+    async function refresh() {
+      show(await send("GET", `/orders/${orderId}`));
+    }
+
+    document.getElementById("place").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      const placed = await send("POST", "/orders", {
+        item: form.get("item"),
+        quantity: Number(form.get("quantity")),
+        amount_cents: Number(form.get("amount_cents")),
+      });
+      if (!placed.order_id) return alert(placed.error);
+      orderId = placed.order_id;
+      clearInterval(timer);
+      timer = setInterval(refresh, 1000);
+      refresh();
+    });
+
+    document.getElementById("decision").addEventListener("click", async (event) => {
+      const approved = event.target.dataset.approved;
+      if (approved === undefined) return;
+      await send("POST", `/orders/${orderId}/approval`, { approved: approved === "true" });
+      refresh();
+    });
+  </script>
+</body>
+</html>
