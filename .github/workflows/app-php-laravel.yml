@@ -1,0 +1,77 @@
+name: app php-laravel
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - apps/php-laravel/**
+      - apps/*.py
+      - apps/compose.yaml
+      - scripts/dev
+      - .github/workflows/app-php-laravel.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-php-laravel-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    name: php-laravel order scenario on the pinned Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: app-php-laravel-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Select authenticated dependency trust
+        uses: durable-workflow/.github/.github/actions/bootstrap-patched-pip@a356fa8795c45c8d6ea1deea699f61e603145ba2 # clean-trust
+        with:
+          clients: pip,python,composer,curl,git
+
+      - name: Check out the accepted PHP container build source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: durable-workflow/.github
+          ref: 18783be6bef737cc778e4c7282a8797e39daa61a
+          path: .central-apt-source
+          persist-credentials: false
+      - name: Build the pinned PHP runtime and install launchers
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/setup-php-container.sh" "8.4"
+
+      # The PHP launcher mounts the checkout read-only and forwards only
+      # allow-listed variables. Move the app to its writable PHP source
+      # directory, and give it the scenario's short approval window in .env.
+      - name: Give the PHP runtime a writable copy of the app
+        run: |
+          app="$SAMPLE_APP_PHP_CI_STATE/source/php/php-laravel"
+          mkdir -p "${app%/*}"
+          mv apps/php-laravel "$app"
+          ln -s "$app" apps/php-laravel
+          sed 's/^ORDER_APPROVAL_TIMEOUT_SECONDS=.*/ORDER_APPROVAL_TIMEOUT_SECONDS=8/' \
+            "$app/.env.example" > "$app/.env"
+
+      - name: Verify actual Composer trust before dependency requests
+        uses: durable-workflow/.github/.github/actions/verify-composer-trust@a356fa8795c45c8d6ea1deea699f61e603145ba2 # clean-trust
+        with:
+          working-directory: apps/php-laravel
+      - name: Install the locked dependencies
+        run: composer install --working-dir=apps/php-laravel --prefer-dist --no-progress --no-interaction
+
+      - name: Run the order scenario
+        run: scripts/dev test php-laravel
+
+      - name: Remove the Server
+        if: always()
+        run: scripts/dev reset
