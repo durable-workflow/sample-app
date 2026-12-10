@@ -42,8 +42,8 @@ func (f *StoreOrder) Rules() validation.Rules {
 	)
 }
 
-// Store starts an orders.approval workflow and saves the order with the
-// workflow and run IDs that the Server returns.
+// Store starts an orders.approval workflow and saves the order with its
+// workflow ID.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[StoreOrder]()
 	if err != nil {
@@ -61,26 +61,33 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	order.WorkflowID, order.RunID = run.WorkflowID, run.RunID
+	order.WorkflowID = run.WorkflowID
 	if err := model.Create(r, &order); err != nil {
 		return web.Fail(err)
 	}
 
 	return web.JSON(map[string]string{
-		"order_id": order.ID, "workflow_id": order.WorkflowID, "run_id": order.RunID,
+		"order_id": order.ID, "workflow_id": run.WorkflowID, "run_id": run.RunID,
 	}).WithStatus(http.StatusAccepted)
 }
 
 // Show answers with the status query while the workflow runs and with its
 // result once it has closed.
 func Show(r *web.Request) *web.Response {
-	run, err := selectRun(r)
+	run, err := selectWorkflow(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	view, err := client.Query(r, run, durable.Status, dw.Unit{})
-	if err != nil || closed(view.Stage) {
-		// A final stage means the workflow has returned, so read its result.
+	description, err := run.Describe(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var view durable.OrderView
+	if !description.Closed {
+		view, err = client.Query(r, run, durable.Status, dw.Unit{})
+	}
+	if description.Closed || err != nil {
+		// The run has closed, possibly just after Describe, so read its result.
 		ctx, cancel := context.WithTimeout(r, 10*time.Second)
 		defer cancel()
 		view, err = run.Result(ctx)
@@ -99,9 +106,9 @@ func (f *Decide) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Approved, rule.Required))
 }
 
-// Approve sends the approval signal to the order's workflow run.
+// Approve sends the approval signal to the order's workflow.
 func Approve(r *web.Request) *web.Response {
-	run, err := selectRun(r)
+	run, err := selectWorkflow(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -117,9 +124,9 @@ func Approve(r *web.Request) *web.Response {
 	}).WithStatus(http.StatusAccepted)
 }
 
-// selectRun finds the order in the route and binds its saved workflow and
-// run IDs to the app's Durable Workflow client. An unknown order is a 404.
-func selectRun(r *web.Request) (*client.Handle[durable.OrderView], error) {
+// selectWorkflow finds the order in the route, then its workflow's current
+// run on the Server. An unknown order is a 404.
+func selectWorkflow(r *web.Request) (*client.Handle[durable.OrderView], error) {
 	order, err := model.FromRoute[models.Order](r, "order")
 	if err != nil {
 		return nil, err
@@ -128,9 +135,5 @@ func selectRun(r *web.Request) (*client.Handle[durable.OrderView], error) {
 	if err != nil {
 		return nil, err
 	}
-	return client.SelectRun[durable.OrderView](sdk, order.WorkflowID, order.RunID)
-}
-
-func closed(stage string) bool {
-	return stage == durable.StageCompleted || stage == durable.StageRejected || stage == durable.StageExpired
+	return client.SelectWorkflow[durable.OrderView](r, sdk, order.WorkflowID)
 }

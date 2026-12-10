@@ -38,9 +38,9 @@ rebuilds both when a Go file changes. Ctrl+C or `SIGTERM` stops both.
    the signal, and `GET /orders/{order}` runs the query, or reads the result
    once the workflow has closed.
 
-The Go SDK sends signals and queries to an exact run, so
-[`models/order.go`](models/order.go) saves the workflow and run IDs that the
-Server returned for each order.
+[`models/order.go`](models/order.go) saves each order with its workflow ID.
+`client.SelectWorkflow` finds that workflow's current run on the Server, so
+the app never stores run IDs.
 
 ## Use your own Server
 
