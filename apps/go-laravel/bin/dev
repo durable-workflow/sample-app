@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Prepares the app, then runs `laravel dev`: the web server and the Durable
+# Workflow worker, each rebuilt when a Go file changes. Stops on SIGTERM or Ctrl+C.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+command -v laravel >/dev/null || {
+  echo "bin/dev needs the Laravel CLI: https://laravel.com/go/docs/installation#installing-the-laravel-cli" >&2
+  exit 1
+}
+
+npm ci --no-audit --no-fund --loglevel=error
+if [[ ! -f .env ]]; then
+  cp .env.example .env
+  laravel key:generate
+fi
+laravel migrate --force
+
+# `laravel dev` hands over to npm, which doesn't pass SIGTERM on to the
+# processes it starts, so stop the whole process group here.
+trap 'trap "" INT TERM; kill -TERM 0; wait; exit 0' INT TERM
+laravel dev &
+wait

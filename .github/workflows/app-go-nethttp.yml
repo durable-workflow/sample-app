@@ -1,0 +1,58 @@
+name: app go-nethttp
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - apps/go-nethttp/**
+      - apps/*.py
+      - apps/compose.yaml
+      - scripts/dev
+      - .devcontainer/docker/Dockerfile
+      - .github/workflows/app-go-nethttp.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-go-nethttp-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scenario:
+    name: go-nethttp order scenario on the pinned Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: app-go-nethttp-${{ github.run_id }}-${{ github.run_attempt }}
+      GOPROXY: https://proxy.golang.org
+      GOSUMDB: sum.golang.org
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the development image's Go toolchain
+        run: |
+          image=$(awk '/^FROM golang:.* AS go-tools$/ {print $2}' .devcontainer/docker/Dockerfile)
+          container=$(docker create "$image")
+          trap 'docker rm "$container" >/dev/null' EXIT
+          docker cp "$container:/usr/local/go" "$RUNNER_TEMP/go"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+
+      - name: Vet the app
+        working-directory: apps/go-nethttp
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+
+      - name: Run the order scenario
+        run: scripts/dev test go-nethttp
+
+      - name: Stop the Server
+        if: always()
+        run: scripts/dev down

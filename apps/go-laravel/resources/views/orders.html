@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orders · {{.App}}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; color: #1f2933; }
+    form, li { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+    input { padding: .35rem; width: 8rem; }
+    ul { list-style: none; padding: 0; }
+    li { border-top: 1px solid #e4e7eb; padding: .6rem 0; }
+    code { font-size: .85rem; }
+    .stage { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Orders</h1>
+  <p>
+    Orders of {{.Threshold}} or more wait for approval. Each order is an
+    <code>orders.approval</code> workflow; watch them in
+    <a href="http://localhost:8090">Waterline</a>.
+  </p>
+
+  <form id="order">
+    <input name="item" value="lamp" aria-label="Item" required>
+    <input name="quantity" type="number" min="1" value="1" aria-label="Quantity" required>
+    <input name="amount" type="number" min="0.01" step="0.01" value="250.00" aria-label="Amount in dollars" required>
+    <button>Place order</button>
+  </form>
+
+  <ul id="orders"></ul>
+
+  <script>
+    const list = document.getElementById("orders");
+    const final = ["completed", "rejected", "expired"];
+
+    async function call(method, path, body) {
+      const response = await fetch(path, {
+        method,
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: body && JSON.stringify(body),
+      });
+      return response.json();
+    }
+
+    async function watch(id, row) {
+      const order = await call("GET", `/orders/${id}`);
+      row.querySelector(".stage").textContent = order.stage;
+      row.querySelector(".ids").textContent = [order.reservation_id, order.payment_id].filter(Boolean).join(" · ");
+      row.querySelectorAll("button").forEach((b) => (b.hidden = order.stage !== "awaiting_approval"));
+      if (!final.includes(order.stage)) setTimeout(() => watch(id, row), 1000);
+    }
+
+    document.getElementById("order").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      const { order_id } = await call("POST", "/orders", {
+        item: form.get("item"),
+        quantity: Number(form.get("quantity")),
+        amount_cents: Math.round(Number(form.get("amount")) * 100),
+      });
+      const row = document.createElement("li");
+      row.innerHTML = `<code></code><span class="stage">placed</span><code class="ids"></code>
+        <button hidden data-approved="true">Approve</button><button hidden data-approved="false">Reject</button>`;
+      row.querySelector("code").textContent = order_id;
+      row.querySelectorAll("button").forEach((button) =>
+        button.addEventListener("click", () =>
+          call("POST", `/orders/${order_id}/approval`, { approved: button.dataset.approved === "true" })));
+      list.prepend(row);
+      watch(order_id, row);
+    });
+  </script>
+</body>
+</html>
