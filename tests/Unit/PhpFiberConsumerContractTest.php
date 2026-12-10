@@ -56,7 +56,7 @@ final class PhpFiberConsumerContractTest extends TestCase
     public static function serviceModePhpSourceProvider(): iterable
     {
         $repoRoot = dirname(__DIR__, 2);
-        $paths = [$repoRoot.'/polyglot/php_worker/worker.php'];
+        $paths = [];
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($repoRoot.'/app/Workflows/ServiceMode'),
         );

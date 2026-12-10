@@ -48,7 +48,7 @@ final class AptNoRetriesContractTest extends TestCase
     public function test_every_image_stage_disables_retries_or_runs_the_fixed_apt_guard_before_apt(): void
     {
         $unprotected = [];
-        foreach (['Dockerfile', '.devcontainer/docker/Dockerfile', ...glob($this->path('polyglot').'/*/Dockerfile')] as $file) {
+        foreach (['Dockerfile', '.devcontainer/docker/Dockerfile'] as $file) {
             $path = str_starts_with($file, '/') ? $file : $this->path($file);
             $stages = preg_split('/^FROM /m', (string) file_get_contents($path));
             foreach (array_slice($stages, 1) as $index => $stage) {

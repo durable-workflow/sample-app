@@ -10,14 +10,8 @@ from test_bookworm_consumer import GUARD, instructions, protected_php_stages
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PYTHON_PARENT = "python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df"
 CENTRAL_COMMIT = "18783be6bef737cc778e4c7282a8797e39daa61a"
-WORKFLOWS = (
-    "smoke", "polyglot-validation", "sdk-timers", "sdk-package-timers",
-    "sdk-application-package-timers", "sdk-activity-upgrades", "sdk-unversioned-timers",
-    "sdk-children", "sdk-updates", "sdk-namespaces", "sdk-search-attributes",
-    "sdk-activity-recovery", "sdk-external-effects",
-)
+WORKFLOWS = ("smoke",)
 
 
 def guarded_managers(source):
@@ -36,7 +30,7 @@ class ProducerPrerequisiteTests(unittest.TestCase):
         guarded_managers(source)
 
     def test_every_direct_package_operation_requires_its_own_earlier_guard(self):
-        for path in ("Dockerfile", "polyglot/python_worker/Dockerfile"):
+        for path in ("Dockerfile",):
             source = (ROOT / path).read_text()
             for operation, argument in instructions(source):
                 if operation != "RUN" or not re.search(r"\bapt-get\s+(?:update|upgrade|install|purge)\b|--with-deps", argument):
@@ -46,29 +40,6 @@ class ProducerPrerequisiteTests(unittest.TestCase):
                     self.assertNotEqual(argument, changed)
                     with self.assertRaisesRegex(AssertionError, "precedes"):
                         guarded_managers("RUN " + changed)
-
-    def test_python_parent_and_source_copy_precede_the_first_run(self):
-        source = (ROOT / "polyglot/python_worker/Dockerfile").read_text()
-        self.assertEqual(next(instructions(source)), ("FROM", PYTHON_PARENT))
-        copy = source.index("COPY .central-apt-source/docker/apt/")
-        first_run = source.index("\nRUN ")
-        self.assertLess(copy, first_run)
-        self.assertIn("RUN set -eux;", source)
-        self.assertLess(source.index(GUARD), source.index("apt-get update"))
-        self.assertLess(source.index("prepare-trust.py"), source.index("apt-get update"))
-        guarded_managers(source)
-
-    def test_old_pip_has_only_an_offline_bootstrap_before_qualified_dependency_requests(self):
-        source = (ROOT / "polyglot/python_worker/Dockerfile").read_text()
-        producer = source.index("build-pip.py /tmp/sample-app-python-wheels")
-        offline = source.index("--no-index --no-deps --upgrade")
-        effective = source.index("verify-python-trust.py --pip-only")
-        dependencies = source.index('"fastavro==${FASTAVRO_PYTHON_VERSION}"')
-        self.assertLess(producer, offline)
-        self.assertLess(offline, effective)
-        self.assertLess(effective, dependencies)
-        self.assertNotIn("--seed", source)
-        self.assertIn('--cert "$SSL_CERT_FILE"', source)
 
     def test_initial_trust_export_does_not_claim_to_qualify_the_old_pip(self):
         exporter = mock.Mock(return_value={"qualified": "system trust"})

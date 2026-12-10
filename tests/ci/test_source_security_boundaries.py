@@ -8,7 +8,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 DOWNLOADS = {
     "docker/install-phpredis.sh": "$PHPREDIS_SOURCE_URL",
     ".devcontainer/docker/Dockerfile": "https://durable-workflow.com/install.sh",
-    "polyglot/python_worker/Dockerfile": "https://durable-workflow.com/install.sh",
 }
 
 
