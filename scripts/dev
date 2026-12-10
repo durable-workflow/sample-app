@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# One entry point for the per-language apps in apps/.
+#
+#   scripts/dev list               show the apps, e.g. go-nethttp or rust-laravel
+#   scripts/dev up                 start the shared Server and Waterline
+#   scripts/dev <app>              start the Server, then that app and its worker
+#   scripts/dev test <app>         run the shared end-to-end scenario against an app
+#   scripts/dev down | reset       stop the Server (reset also deletes its data)
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+compose=(docker compose -f "$root/apps/compose.yaml")
+
+# app (its directory under apps/) | port | stack
+apps=(
+  "go-laravel|8001|Go, Laravel for Go"
+  "go-nethttp|8002|Go, net/http"
+  "php-laravel|8003|PHP, Laravel"
+  "python-django|8004|Python, Django"
+  "rust-axum|8005|Rust, axum"
+  "rust-laravel|8006|Rust, Laravel for Rust"
+)
+
+usage() {
+  sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+  exit "${1:-0}"
+}
+
+app_field() { # app field
+  local entry
+  for entry in "${apps[@]}"; do
+    IFS='|' read -r app port stack <<<"$entry"
+    if [[ "$app" == "$1" ]]; then
+      case "$2" in
+        directory) printf '%s\n' "$app" ;;
+        port) printf '%s\n' "$port" ;;
+        stack) printf '%s\n' "$stack" ;;
+      esac
+      return 0
+    fi
+  done
+  printf 'dev: unknown app %q; scripts/dev list shows the apps\n' "$1" >&2
+  exit 2
+}
+
+resolve_images() {
+  local name value
+  while IFS='=' read -r name value; do
+    case "$name" in
+      DURABLE_SERVER_IMAGE|DURABLE_WORKFLOW_WATERLINE_VERSION) export "$name=$value" ;;
+    esac
+  done < <("$root/scripts/resolve-current-artifacts.sh")
+  export DURABLE_WORKFLOW_WATERLINE_IMAGE="durableworkflow/waterline:${DURABLE_WORKFLOW_WATERLINE_VERSION}"
+}
+
+up() {
+  resolve_images
+  "${compose[@]}" up -d --wait server waterline
+  printf 'Server     http://localhost:%s\n' "${DURABLE_WORKFLOW_SERVER_PORT:-8080}"
+  printf 'Waterline  http://localhost:%s\n' "${DURABLE_WORKFLOW_WATERLINE_PORT:-8090}"
+}
+
+app_environment() { # app
+  export DURABLE_WORKFLOW_SERVER_URL="${DURABLE_WORKFLOW_SERVER_URL:-http://localhost:${DURABLE_WORKFLOW_SERVER_PORT:-8080}}"
+  export DURABLE_WORKFLOW_AUTH_TOKEN="${DURABLE_WORKFLOW_AUTH_TOKEN:-dev-token}"
+  export DURABLE_WORKFLOW_NAMESPACE="${DURABLE_WORKFLOW_NAMESPACE:-default}"
+  export DURABLE_WORKFLOW_TASK_QUEUE="${DURABLE_WORKFLOW_TASK_QUEUE:-orders-$1}"
+  export PORT="${PORT:-$(app_field "$1" port)}"
+}
+
+run_app() { # app
+  local directory
+  directory="$root/apps/$(app_field "$1" directory)"
+  [[ -x "$directory/bin/dev" ]] || { printf 'dev: %s has no bin/dev yet\n' "$directory" >&2; exit 1; }
+  app_environment "$1"
+  up
+  printf '%-10s http://localhost:%s  (%s)\n' "$1" "$PORT" "$(app_field "$1" stack)"
+  cd "$directory"
+  exec bin/dev
+}
+
+test_app() { # app
+  local directory pid status=0
+  directory="$root/apps/$(app_field "$1" directory)"
+  app_environment "$1"
+  # A short approval window lets the scenario prove the expiry path quickly.
+  export ORDER_APPROVAL_TIMEOUT_SECONDS="${ORDER_APPROVAL_TIMEOUT_SECONDS:-8}"
+  up
+  (cd "$directory" && exec setsid bin/dev) &
+  pid=$!
+  trap 'kill -TERM -- "-$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+  python3 -I "$root/apps/e2e.py" "http://localhost:$PORT" \
+    --app "$1" --approval-timeout "$ORDER_APPROVAL_TIMEOUT_SECONDS" || status=$?
+  return "$status"
+}
+
+case "${1:-}" in
+  ''|-h|--help|help) usage ;;
+  list)
+    for entry in "${apps[@]}"; do
+      IFS='|' read -r app port stack <<<"$entry"
+      printf '%-14s %-24s http://localhost:%s\n' "$app" "$stack" "$port"
+    done
+    ;;
+  up) up ;;
+  down) resolve_images; "${compose[@]}" down ;;
+  reset) resolve_images; "${compose[@]}" down --volumes ;;
+  test) [[ $# -eq 2 ]] || usage 2; test_app "$2" ;;
+  *) [[ $# -eq 1 ]] || usage 2; run_app "$1" ;;
+esac
