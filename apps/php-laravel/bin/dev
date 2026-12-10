@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Installs the app, then runs the web server and the Durable Workflow worker
+# until either exits or this script receives SIGTERM or SIGINT.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+composer install --no-interaction --no-progress
+[[ -f .env ]] || cp .env.example .env
+grep -q '^APP_KEY=base64:' .env || php artisan key:generate --no-interaction
+
+# The bridge reads credentials from the environment, one role per process.
+token="${DURABLE_WORKFLOW_AUTH_TOKEN:-dev-token}"
+pids=()
+DURABLE_WORKFLOW_CLIENT_TOKEN="$token" php artisan serve --no-reload --port="${PORT:-8003}" &
+pids+=($!)
+DURABLE_WORKFLOW_WORKER_TOKEN="$token" php artisan durable-workflow:work &
+pids+=($!)
+
+stop() {
+  trap - TERM INT
+  kill -TERM "${pids[@]}" 2>/dev/null || true
+  wait "${pids[@]}" 2>/dev/null || true
+}
+trap 'stop; exit 143' TERM
+trap 'stop; exit 130' INT
+
+# If one process exits, stop the other one too.
+status=0
+wait -n "${pids[@]}" || status=$?
+stop
+exit "$status"
