@@ -1,0 +1,48 @@
+name: app python-django
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - apps/python-django/**
+      - apps/*.py
+      - apps/compose.yaml
+      - scripts/dev
+      - .github/workflows/app-python-django.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-python-django-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    name: python-django order scenario on the pinned Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: app-python-django-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Select authenticated dependency trust
+        uses: durable-workflow/.github/.github/actions/bootstrap-patched-pip@a356fa8795c45c8d6ea1deea699f61e603145ba2 # clean-trust
+        with:
+          clients: pip,python
+
+      - name: Run the order scenario
+        run: scripts/dev test python-django
+
+      - name: Remove the Server
+        if: always()
+        run: scripts/dev reset
