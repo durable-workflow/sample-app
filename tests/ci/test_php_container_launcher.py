@@ -49,7 +49,6 @@ class PhpContainerLauncherTests(unittest.TestCase):
                 "TMPDIR": str(state / "tmp"),
                 "DURABLE_WORKFLOW_RUNTIME_URL": "http://127.0.0.1:8080",
                 "DURABLE_WORKFLOW_WORKER_TOKEN": "synthetic-worker",
-                "DURABLE_WORKFLOW_AUTH_TOKEN": "synthetic-shared",
                 **overrides,
             }
             arguments = [str(state / "bin/composer") if x == "{composer}" else x for x in arguments]
@@ -68,7 +67,6 @@ class PhpContainerLauncherTests(unittest.TestCase):
         self.assertIn("SAMPLE_APP_ROOT", passed)
         self.assertIn("DURABLE_WORKFLOW_RUNTIME_URL", passed)
         self.assertIn("DURABLE_WORKFLOW_WORKER_TOKEN", passed)
-        self.assertIn("DURABLE_WORKFLOW_AUTH_TOKEN", passed)
         mounts = [invocation[i + 1] for i, part in enumerate(invocation[:-1]) if part == "--mount"]
         self.assertEqual(mounts.count(f"type=bind,source={bundle},target={bundle},readonly"), 1)
         self.assertIn("host", invocation)

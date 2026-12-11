@@ -103,7 +103,7 @@ for variable in SSL_CERT_FILE CURL_CA_BUNDLE GIT_SSL_CAINFO COMPOSER_CAFILE \
     fi
 done
 
-# Pass the CI configuration and the apps' Durable Workflow settings and credentials.
+# Pass the CI configuration and the playground's separate synthetic role credentials.
 while IFS= read -r variable; do
     case "$variable" in
         APP_*|DB_*|SHARED_DB_*|REDIS_*|CACHE_*|QUEUE_*|SESSION_*|MAIL_*|BCRYPT_ROUNDS|\
@@ -111,7 +111,7 @@ while IFS= read -r variable; do
         SAMPLE_APP_ROOT|SAMPLE_APP_PLAYGROUND_SCENARIO|SAMPLE_APP_PLAYGROUND_WORKFLOW_ID_PREFIX|\
         DURABLE_WORKFLOW_RUNTIME_URL|DURABLE_WORKFLOW_SERVER_URL|DURABLE_WORKFLOW_NAMESPACE|\
         DURABLE_WORKFLOW_TASK_QUEUE|DURABLE_WORKFLOW_WORKER_ID|\
-        DURABLE_WORKFLOW_AUTH_TOKEN|DURABLE_WORKFLOW_WORKER_TOKEN|DURABLE_WORKFLOW_CLIENT_TOKEN|\
+        DURABLE_WORKFLOW_WORKER_TOKEN|DURABLE_WORKFLOW_CLIENT_TOKEN|\
         DW_CI_CA_SHA256|GITHUB_ACTIONS|CI|TZ)
             options+=(--env "$variable") ;;
     esac
