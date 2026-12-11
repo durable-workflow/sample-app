@@ -43,8 +43,8 @@ Set these in the environment or in `.env`:
 | `ORDER_APPROVAL_TIMEOUT_SECONDS` | `300` |
 | `PORT` | `8003` |
 
-`bin/dev` passes `DURABLE_WORKFLOW_AUTH_TOKEN` to the web server as
-`DURABLE_WORKFLOW_CLIENT_TOKEN` and to the worker as
-`DURABLE_WORKFLOW_WORKER_TOKEN`, so set it in the environment rather than
-`.env`. In production, run the web app and the worker as separate processes,
-each with its own token.
+The SDK's Laravel bridge reads these names itself, in both the web server and
+the worker. In production, run the web app and the worker as separate
+processes, each with its own token: `DURABLE_WORKFLOW_CLIENT_TOKEN` and
+`DURABLE_WORKFLOW_WORKER_TOKEN` override `DURABLE_WORKFLOW_AUTH_TOKEN` for the
+web app and the worker.

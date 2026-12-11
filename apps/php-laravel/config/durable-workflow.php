@@ -1,8 +1,9 @@
 <?php
 
 // The durable-workflow/sdk Laravel bridge reads this file. Credentials stay in
-// the process environment: the web app uses DURABLE_WORKFLOW_CLIENT_TOKEN and
-// the worker DURABLE_WORKFLOW_WORKER_TOKEN (bin/dev sets both).
+// the environment: the web app and the worker both read DURABLE_WORKFLOW_AUTH_TOKEN,
+// and DURABLE_WORKFLOW_CLIENT_TOKEN or DURABLE_WORKFLOW_WORKER_TOKEN overrides it
+// for one of them.
 
 return [
     'runtime_url' => env('DURABLE_WORKFLOW_SERVER_URL', 'http://localhost:8080'),
