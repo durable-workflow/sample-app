@@ -879,9 +879,9 @@ dependencies = [
 
 [[package]]
 name = "durable-workflow-laravel"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51eaacee08603f9e7fa9fb9ef02b2c7ab73a78b2bca31ced8ff4cbd11bdbeec1"
+checksum = "6e0ec77053202706c67784ea6cb66c2e9ae37f74011f72bf07d0492534bfe32d"
 dependencies = [
  "durable-workflow",
  "laravel-rust",

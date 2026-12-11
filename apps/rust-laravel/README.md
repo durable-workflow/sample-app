@@ -4,7 +4,7 @@ A [Laravel for Rust](https://laravel.com/rust) 0.3 app that runs the shared
 order-approval scenario with the Durable Workflow Rust SDK,
 [`durable-workflow`](https://crates.io/crates/durable-workflow) 5.12.0, through
 its Laravel integration,
-[`durable-workflow-laravel`](https://crates.io/crates/durable-workflow-laravel) 0.6.0.
+[`durable-workflow-laravel`](https://crates.io/crates/durable-workflow-laravel) 0.7.0.
 The integration's service provider builds the client and the worker from
 `DURABLE_WORKFLOW_*` settings, handlers inject it as `DurableWorkflow`, and
 `laravel durable-workflow:work` runs the worker.
@@ -37,12 +37,13 @@ together and rebuilds both when you edit the Rust code.
 2. [`src/http/handlers/orders.rs`](src/http/handlers/orders.rs): `store`
    starts the workflow, `show` queries it or reads its result, and `approve`
    sends the `approval` signal.
-3. [`src/app.rs`](src/app.rs): registers the service provider and maps the
-   shared settings below onto Laravel's.
+3. [`src/app.rs`](src/app.rs): registers the service provider, which reads
+   the shared settings below, and sets the app's port and default task queue.
 
 ## Use your own Server
 
-Settings come from the environment or `.env`:
+Settings come from the environment or `.env`, and the integration reads them
+itself:
 
 ```bash
 export DURABLE_WORKFLOW_SERVER_URL=https://workflows.example.com
@@ -53,9 +54,12 @@ export ORDER_APPROVAL_TIMEOUT_SECONDS=300
 apps/rust-laravel/bin/dev
 ```
 
-The integration also reads its own variables, such as separate
-`DURABLE_WORKFLOW_CLIENT_TOKEN` and `DURABLE_WORKFLOW_WORKER_TOKEN`; see its
+The integration also reads separate `DURABLE_WORKFLOW_CLIENT_TOKEN` and
+`DURABLE_WORKFLOW_WORKER_TOKEN`, which override the shared token, and its
+other settings; see its
 [README](https://github.com/durable-workflow/sdk-rust/tree/main/integrations/laravel).
+With `APP_ENV=local`, a Server on localhost and no token set, it uses the local
+Server's `dev-token`.
 
 For production, build with `cargo build --release --locked` and set
 `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` and `APP_KEY` (and
