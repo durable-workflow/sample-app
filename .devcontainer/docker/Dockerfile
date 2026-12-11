@@ -245,7 +245,6 @@ RUN chmod +x /usr/local/bin/start-container \
         gosu dev verify-devcontainer-image \
     && php /usr/local/share/sample-app/brotli/verify-runtime.php
 
-EXPOSE 22
 
 ENTRYPOINT ["start-container"]
 CMD ["sleep", "infinity"]

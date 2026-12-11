@@ -42,10 +42,12 @@ check_tools() {
         "Node $(node --version)"
 }
 
-wait_until_ready() { # url seconds
+wait_until_ready() {
+    local url="$1"
+    local seconds="$2"
     curl --fail --silent --show-error --output /dev/null \
-        --retry "$2" --retry-all-errors --retry-delay 1 --retry-max-time "$2" \
-        --connect-timeout 2 --max-time 5 "$1"
+        --retry "$seconds" --retry-all-errors --retry-delay 1 --retry-max-time "$seconds" \
+        --connect-timeout 2 --max-time 5 "$url"
 }
 
 setup_started_ms="$(timestamp_ms)"

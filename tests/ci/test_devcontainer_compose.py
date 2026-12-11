@@ -55,12 +55,12 @@ class DevcontainerComposeTests(unittest.TestCase):
     def test_server_and_waterline_share_the_workspace_network(self):
         source = (ROOT / ".devcontainer/compose.yaml").read_text()
         self.assertEqual(self.devcontainer["service"], "workspace")
-        self.assertEqual(2, source.count("network_mode: service:workspace"))
+        self.assertEqual(source.count("network_mode: service:workspace"), 2)
         self.assertEqual(sorted(self.devcontainer["runServices"]), ["server", "waterline", "workspace"])
 
     def test_every_app_server_and_waterline_port_is_forwarded_with_a_label(self):
         ports = app_ports()
-        self.assertEqual(6, len(ports))
+        self.assertEqual(len(ports), 6)
         labels = {**{port: app for app, port in ports.items()}, 8080: "Server", 8090: "Waterline"}
         self.assertEqual(sorted(labels), sorted(self.devcontainer["forwardPorts"]))
         for port, label in labels.items():
