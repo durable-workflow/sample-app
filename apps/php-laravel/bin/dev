@@ -8,12 +8,11 @@ composer install --no-interaction --no-progress
 [[ -f .env ]] || cp .env.example .env
 grep -q '^APP_KEY=base64:' .env || php artisan key:generate --no-interaction
 
-# The bridge reads credentials from the environment, one role per process.
-token="${DURABLE_WORKFLOW_AUTH_TOKEN:-dev-token}"
+# The bridge reads DURABLE_WORKFLOW_AUTH_TOKEN itself in both processes.
 pids=()
-DURABLE_WORKFLOW_CLIENT_TOKEN="$token" php artisan serve --no-reload --port="${PORT:-8003}" &
+php artisan serve --no-reload --port="${PORT:-8003}" &
 pids+=($!)
-DURABLE_WORKFLOW_WORKER_TOKEN="$token" php artisan durable-workflow:work &
+php artisan durable-workflow:work &
 pids+=($!)
 
 stop() {
