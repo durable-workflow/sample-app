@@ -11,9 +11,16 @@ SCAN = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SCAN)
 
 
+# A component negative scoped to a parent package. It was a live waiver for
+# pip's vendored msgpack until the image dropped pip; the scanner still
+# supports the shape, so the tests keep it as a fixture.
+PARENT_SCOPED_EXCEPTION = json.loads('{"ids": ["CVE-2026-114613", "GHSA-j586-36cw-2gc2", "GHSA-6v7p-g79w-8964"], "purl": "pkg:pypi/msgpack@1.1.2", "requires_packages": ["pkg:pypi/pip@26.2.2", "pkg:pypi/pip@26.2.2+sample.1"], "reason": "This exact pip wheel contains only msgpack\'s pure-Python fallback, not the affected C/Cython extension.", "evidence": "https://github.com/durable-workflow/sample-app/issues/280#issuecomment-6514801704", "sources": ["acquired package info from SBOM: /opt/sample-app-playground/python/lib/python3.11/site-packages/pip/_vendor/bom.cdx.json"]}')
+
+
 class ScanPolicyTests(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads((DIRECTORY / "devcontainer-security.json").read_text())
+        self.policy["exceptions"].insert(0, PARENT_SCOPED_EXCEPTION)
         self.report = {"SchemaVersion": 2, "Metadata": {"OS": {"Family": "debian", "Name": "12"}},
                        "Results": [{"Type": kind, "Packages": [{"Name": "fixture"}], "Vulnerabilities": []}
                                    for kind in self.policy["required_package_types"]]}
