@@ -53,7 +53,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Bootstrap patched pip trust
-        uses: durable-workflow/.github/.github/actions/bootstrap-patched-pip@a356fa8795c45c8d6ea1deea699f61e603145ba2 # clean-trust
+        uses: durable-workflow/.github/.github/actions/bootstrap-patched-pip@f48ca217d5b1694c5ea55b9335e1c16a623115a0 # clean-trust
       - run: 'python -m pip install --only-binary :all: PyYAML==6.0.2'
       - name: Require centrally approved immutable action commits
         run: >-
