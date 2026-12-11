@@ -6,9 +6,8 @@ namespace Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
-use Symfony\Component\Yaml\Yaml;
 
-final class PolyglotComposeContractTest extends TestCase
+final class ArtifactTupleContractTest extends TestCase
 {
     public function test_stable_artifact_tuple_drives_every_public_runtime(): void
     {
@@ -171,85 +170,6 @@ final class PolyglotComposeContractTest extends TestCase
                 unlink($path);
             }
         }
-    }
-
-    public function test_polyglot_compose_uses_isolated_runtime_services_and_resolved_artifacts(): void
-    {
-        $compose = Yaml::parseFile($this->path('polyglot/docker-compose.yml'));
-        $services = $compose['services'];
-
-        $this->assertArrayNotHasKey('name', $compose);
-        $this->assertArrayNotHasKey('ports', $services['server']);
-        $this->assertSame(['8080'], $services['server']['expose']);
-
-        foreach (['mysql', 'server', 'polyglot-workflow-worker', 'python-activity-worker', 'rust-activity-worker', 'demo'] as $service) {
-            $this->assertArrayHasKey($service, $services);
-        }
-
-        // Native Server 3.x is one process with in-process maintenance.
-        foreach (['bootstrap', 'scheduler', 'timer-queue'] as $service) {
-            $this->assertArrayNotHasKey($service, $services);
-        }
-        $this->assertArrayNotHasKey('command', $services['server']);
-        $this->assertSame(['mysql'], array_keys($services['server']['depends_on']));
-        $this->assertSame('token', $services['server']['environment']['DW_AUTH_DRIVER']);
-        $this->assertSame('test-token', $services['server']['environment']['DW_AUTH_TOKEN']);
-        $this->assertSame('bash', $services['server']['healthcheck']['test'][1]);
-        $this->assertStringContainsString('/api/ready', $services['server']['healthcheck']['test'][3]);
-        $this->assertSame('service', $services['waterline']['environment']['WATERLINE_BACKEND']);
-
-        $this->assertSame(
-            '${DURABLE_SERVER_IMAGE:?run ../scripts/resolve-current-artifacts.sh before starting polyglot compose}',
-            $services['server']['image'],
-        );
-        $this->assertSame(
-            '${DURABLE_WORKFLOW_PYTHON_SDK_VERSION:?run ../scripts/resolve-current-artifacts.sh before starting polyglot compose}',
-            $services['python-activity-worker']['build']['args']['DURABLE_WORKFLOW_PYTHON_SDK_VERSION'],
-        );
-        $this->assertSame(
-            '${DURABLE_WORKFLOW_RUST_SDK_VERSION:?run ../scripts/resolve-current-artifacts.sh before starting polyglot compose}',
-            $services['rust-activity-worker']['build']['args']['DURABLE_WORKFLOW_RUST_SDK_VERSION'],
-        );
-        $this->assertSame(
-            '${DURABLE_WORKFLOW_PHP_SDK_VERSION:?run ../scripts/resolve-current-artifacts.sh before starting polyglot compose}',
-            $services['polyglot-workflow-worker']['build']['args']['DURABLE_WORKFLOW_PHP_SDK_VERSION'],
-        );
-    }
-
-    public function test_featured_workflow_routes_php_to_python_and_rust(): void
-    {
-        $worker = (string) file_get_contents($this->path('polyglot/php_worker/worker.php'));
-        $compose = Yaml::parseFile($this->path('polyglot/docker-compose.yml'));
-        $environment = $compose['services']['polyglot-workflow-worker']['environment'];
-
-        $this->assertStringContainsString("'polyglot.PolyglotWorkflow'", $worker);
-        $this->assertStringContainsString("'polyglot.php-to-python.tally'", $worker);
-        $this->assertStringContainsString("'polyglot.php-to-rust.receipt'", $worker);
-        $this->assertSame('polyglot-workflow', $environment['POLYGLOT_WORKFLOW_TASK_QUEUE']);
-        $this->assertSame('polyglot-php-to-python', $environment['POLYGLOT_PHP2PY_TASK_QUEUE']);
-        $this->assertSame('polyglot-to-rust', $environment['POLYGLOT_TO_RUST_TASK_QUEUE']);
-    }
-
-    public function test_documented_polyglot_command_runs_one_service_mode_journey(): void
-    {
-        $script = (string) file_get_contents($this->path('scripts/polyglot.sh'));
-        $workflow = Yaml::parseFile($this->path('.github/workflows/polyglot-validation.yml'));
-        $steps = $workflow['jobs']['smoke']['steps'];
-
-        $this->assertStringContainsString('scripts/resolve-current-artifacts.sh', $script);
-        $this->assertStringContainsString('polyglot-workflow-worker', $script);
-        $this->assertStringContainsString('python-activity-worker', $script);
-        $this->assertStringContainsString('rust-activity-worker', $script);
-        $this->assertStringContainsString('pull --policy always server', $script);
-        $this->assertStringNotContainsString('bootstrap', $script);
-        $this->assertStringContainsString('down --volumes --remove-orphans', $script);
-        $this->assertStringContainsString('run --rm --no-deps demo', $script);
-        $this->assertStringNotContainsString('docs-page-release-audit', $script);
-
-        $commands = array_column($steps, 'run');
-        $this->assertContains('scripts/polyglot.sh', $commands);
-        $this->assertContains('scripts/polyglot.sh down', $commands);
-        $this->assertArrayNotHasKey('strategy', $workflow['jobs']['smoke']);
     }
 
     /** @param array<string, string> $environment */

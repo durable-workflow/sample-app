@@ -3,12 +3,11 @@
 [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=durable-workflow_sample-app&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=durable-workflow_sample-app)
 [![Application tests](https://github.com/durable-workflow/sample-app/actions/workflows/ci.yml/badge.svg)](https://github.com/durable-workflow/sample-app/actions/workflows/ci.yml)
 [![Embedded smoke](https://github.com/durable-workflow/sample-app/actions/workflows/smoke.yml/badge.svg)](https://github.com/durable-workflow/sample-app/actions/workflows/smoke.yml)
-[![Polyglot smoke](https://github.com/durable-workflow/sample-app/actions/workflows/polyglot-validation.yml/badge.svg)](https://github.com/durable-workflow/sample-app/actions/workflows/polyglot-validation.yml)
 [![Development image](https://github.com/durable-workflow/sample-app/actions/workflows/devcontainer-image.yml/badge.svg)](https://github.com/durable-workflow/sample-app/actions/workflows/devcontainer-image.yml)
 
-Runnable examples for Durable Workflow 2.0. Start a PHP-authored workflow
-that calls Python and Rust activities through a standalone Server, build a
-workflow with any first-party SDK, or run the workflow engine inside Laravel.
+Runnable examples for Durable Workflow 2.0. Build a workflow with any
+first-party SDK against a standalone Server, or run the workflow engine inside
+Laravel.
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/durable-workflow/sample-app?quickstart=1)
 
@@ -16,7 +15,6 @@ workflow with any first-party SDK, or run the workflow engine inside Laravel.
 
 | Path | Use it when | Command |
 | --- | --- | --- |
-| [Service mode](#service-mode) | PHP, Python, and Rust workers share a standalone Server | `scripts/polyglot.sh` |
 | [SDK playground](#sdk-playground) | You want to author a small workflow and activity in one SDK | `scripts/playground go` (preview), `php`, `python`, or `rust` |
 | [Existing Server](#php-against-an-existing-server) | You want to run a playground worker against your self-hosted Server | `scripts/playground php --runtime managed` |
 | [Embedded Laravel](#embedded-laravel) | Laravel owns workflow execution and storage | `composer run dev` |
@@ -27,32 +25,13 @@ repository's Composer and npm dependencies.
 
 ## Service mode
 
-Run the featured `PolyglotWorkflow`:
-
-```bash
-scripts/polyglot.sh
-```
-
-The command starts a published Durable Workflow Server and three workers. A
-PHP workflow sends an order calculation to a Python activity, then sends that
-result to a Rust activity that produces a receipt. The final result identifies
-all three runtimes and the artifact versions used for the run.
-
-The PHP workflow is `polyglot.PolyglotWorkflow` in
-[`polyglot/php_worker/worker.php`](polyglot/php_worker/worker.php), which also
-registers the other PHP-authored polyglot workflow types. The Rust activities
-and workflows live in [`polyglot/rust_worker`](polyglot/rust_worker).
-
-The build scripts prepare the pinned public central source and verify it before
-building. They use no credentials. For a manual Compose build, prepare it first:
-
-```bash
-scripts/prepare-apt-build-source.sh
-```
+The cross-SDK conformance experiments, including the featured PHP to Python to
+Rust `PolyglotWorkflow` run and the `sdk-*` experiments, moved to
+[`durable-workflow/.github` `conformance/polyglot`](https://github.com/durable-workflow/.github/tree/main/conformance/polyglot).
 
 The qualified tuple in
 [`polyglot/qualified-artifact-tuple.json`](polyglot/qualified-artifact-tuple.json)
-pins every published artifact the journeys use: the native Server image by
+pins every published artifact the apps and playground use: the native Server image by
 digest, Workflow, Waterline, the PHP/Python/Rust SDKs and the CLI.
 `artifacts.workflow` selects
 the embedded application's Composer package; the Composer lock must match it.
@@ -132,42 +111,6 @@ DURABLE_WORKFLOW_PROCESS_ROLE=client DURABLE_WORKFLOW_PROCESS_TOKEN='<client cre
 
 Both processes use the application database for reply records, so run
 `php artisan migrate` first. Without `--message` the command is interactive.
-
-### Published child cancellation experiment
-
-The full child experiment runs PHP, Python and Rust workers and cancellation
-clients against the published tuple. It covers all nine parent/child directions for
-completion, failure, cold recovery and cooperative cancellation through legacy
-and operator access. (Native Server 3.x refuses the
-auth-disabled driver in release images, so the PHP-era anonymous batch is not
-run.) Waterline connects
-to that real Server and renders each original parent/child cancellation cascade.
-Browser checks compare the actual API response with the recorded identities,
-requester, deadline, delivery and cleanup outcomes on desktop and mobile.
-
-With Docker Compose and Node 24 available:
-
-```bash
-npm ci
-npx playwright install --with-deps chromium
-while IFS='=' read -r name value; do export "$name=$value"; done < <(scripts/resolve-current-artifacts.sh)
-SDK_CHILDREN_RESULT_DIR=./child-results scripts/sdk-children.sh
-```
-
-The command uses an isolated Compose project and removes its containers, data
-and task-built images on exit. The result directory retains original histories,
-request receipts, browser HTTP responses, DOM text and screenshots. Waterline
-binds an ephemeral loopback port and has its own disposable database.
-
-The isolated `sample-app-polyglot-demo` Compose project remains available for
-inspection. Stop it with:
-
-```bash
-scripts/polyglot.sh down
-```
-
-See [polyglot/README.md](polyglot/README.md) for the worker layout and the
-larger directional runtime matrix.
 
 ## SDK playground
 
@@ -296,7 +239,6 @@ tests under [tests/Feature/Workflows](tests/Feature/Workflows).
 | `SagaWorkflow` | Compensation after a failed step |
 | `SubscriptionWorkflow` | Long-running lifecycle and cancellation |
 | `SandboxAgentWorkflow` | Durable sandbox provisioning, snapshots, recovery, and cleanup |
-| `polyglot.PolyglotWorkflow` ([`polyglot/php_worker/worker.php`](polyglot/php_worker/worker.php)) | Service-mode PHP workflow with Python and Rust activities |
 | `ConversationWorkflow` (`php artisan app:conversation`) | Long-lived conversation: ordered signal input, fake model activity, human approval, status query, continue-as-new, and recovery after a lost worker |
 | Service-mode `ConversationWorkflow` (`php artisan app:service-mode-conversation`) | The same conversation on a PHP SDK worker, with `'1 hour'` and `'5 minutes'` written as friendly durations |
 
@@ -305,9 +247,8 @@ tests under [tests/Feature/Workflows](tests/Feature/Workflows).
 | Path | Purpose |
 | --- | --- |
 | `app/Workflows/` | Embedded Laravel examples |
-| `polyglot/` | Service-mode workers and Compose topology |
+| `polyglot/` | Qualified artifact tuple and the service-mode quickstart's Python worker |
 | `playground/` | Go, PHP, Python, and Rust authoring templates |
-| `scripts/polyglot.sh` | Featured PHP to Python to Rust run |
 | `scripts/playground` | Symmetric SDK authoring runner |
 | `.devcontainer/` | Prepared Codespaces development image |
 
