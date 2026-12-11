@@ -2,7 +2,7 @@
 
 The order-approval scenario on [Laravel for Go](https://laravel.com/go), with
 the Durable Workflow Go SDK through its Laravel integration,
-`go.durable-workflow.com/sdk/integrations/laravel` v0.9.0. The app follows the
+`go.durable-workflow.com/sdk/integrations/laravel` v0.10.0. The app follows the
 `laravel new` layout without the Inertia frontend: a server-rendered view, JSON
 routes, an `Order` model in SQLite, and the workflow in `durable/`.
 
@@ -45,12 +45,11 @@ the app never stores run IDs.
 ## Use your own Server
 
 Set the [shared settings](../README.md#configuration) in the environment or
-in `.env`. In `.env` the token is `DURABLE_WORKFLOW_TOKEN`, the integration's
-name for it; [`bootstrap/app.go`](bootstrap/app.go) also takes
-`DURABLE_WORKFLOW_AUTH_TOKEN` from the environment. The integration's other
-settings, listed in its
-[README](https://github.com/durable-workflow/sdk-go/tree/main/integrations/laravel),
-work too. Then build one binary, as Laravel's
+in `.env`; the integration reads them itself. Its other settings, such as
+separate `DURABLE_WORKFLOW_CLIENT_TOKEN` and `DURABLE_WORKFLOW_WORKER_TOKEN`,
+work too; its
+[README](https://github.com/durable-workflow/sdk-go/tree/main/integrations/laravel)
+lists them. Then build one binary, as Laravel's
 [deployment guide](https://laravel.com/go/docs/deployment) describes, and run
 the server and the worker from it:
 
