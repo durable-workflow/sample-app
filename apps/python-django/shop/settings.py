@@ -7,6 +7,8 @@ Orders keep their state in Durable Workflow, so there is no database.
 import os
 from pathlib import Path
 
+from durable_workflow import EnvironmentConfig
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insecure-development-only")
@@ -44,11 +46,7 @@ TIME_ZONE = "UTC"
 USE_I18N = False
 USE_TZ = True
 
-# Durable Workflow
-DURABLE_WORKFLOW = {
-    "SERVER_URL": os.environ.get("DURABLE_WORKFLOW_SERVER_URL", "http://localhost:8080"),
-    "AUTH_TOKEN": os.environ.get("DURABLE_WORKFLOW_AUTH_TOKEN", "dev-token"),
-    "NAMESPACE": os.environ.get("DURABLE_WORKFLOW_NAMESPACE", "default"),
-    "TASK_QUEUE": os.environ.get("DURABLE_WORKFLOW_TASK_QUEUE", "orders-python-django"),
-}
+# Durable Workflow. The SDK reads the shared DURABLE_WORKFLOW_* variables:
+# Client.from_env() in orders/client.py takes the Server URL, token and namespace.
+DURABLE_WORKFLOW_TASK_QUEUE = EnvironmentConfig.from_env().task_queue or "orders-python-django"
 ORDER_APPROVAL_TIMEOUT_SECONDS = int(os.environ.get("ORDER_APPROVAL_TIMEOUT_SECONDS", "300"))

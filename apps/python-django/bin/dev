@@ -9,6 +9,11 @@ if [[ ! -x .venv/bin/python ]]; then
 fi
 .venv/bin/python -m pip install --quiet --disable-pip-version-check --require-hashes -r requirements.txt
 
+# The local Server's defaults for the shared settings in apps/README.md. The
+# SDK reads these variables, and any value already set wins.
+export DURABLE_WORKFLOW_SERVER_URL="${DURABLE_WORKFLOW_SERVER_URL:-http://localhost:8080}"
+export DURABLE_WORKFLOW_AUTH_TOKEN="${DURABLE_WORKFLOW_AUTH_TOKEN:-dev-token}"
+
 .venv/bin/python manage.py run_worker &
 worker=$!
 # --noreload keeps runserver to one process; restart bin/dev after editing code,

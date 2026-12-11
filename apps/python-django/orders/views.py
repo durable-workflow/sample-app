@@ -37,7 +37,7 @@ async def place_order(request):
         handle = await client.start_workflow(
             workflow_type="orders.approval",
             workflow_id=workflow_id(order["order_id"]),
-            task_queue=settings.DURABLE_WORKFLOW["TASK_QUEUE"],
+            task_queue=settings.DURABLE_WORKFLOW_TASK_QUEUE,
             input=[order],
             # Give the run room to finish after the approval window closes.
             run_timeout_seconds=order["approval_timeout_seconds"] + 600,
