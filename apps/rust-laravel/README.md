@@ -2,7 +2,7 @@
 
 A [Laravel for Rust](https://laravel.com/rust) 0.3 app that runs the shared
 order-approval scenario with the Durable Workflow Rust SDK,
-[`durable-workflow`](https://crates.io/crates/durable-workflow) 5.12.0, through
+[`durable-workflow`](https://crates.io/crates/durable-workflow) 5.12.1, through
 its Laravel integration,
 [`durable-workflow-laravel`](https://crates.io/crates/durable-workflow-laravel) 0.7.0.
 The integration's service provider builds the client and the worker from

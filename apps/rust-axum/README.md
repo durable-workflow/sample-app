@@ -2,7 +2,7 @@
 
 An [axum](https://github.com/tokio-rs/axum) 0.8 app on Tokio that runs the
 shared order-approval scenario with the Durable Workflow Rust SDK,
-[`durable-workflow`](https://crates.io/crates/durable-workflow) 5.12.0.
+[`durable-workflow`](https://crates.io/crates/durable-workflow) 5.12.1.
 One binary serves the page and the JSON endpoints and runs the worker in the
 same process. Orders live in their workflows, so there is no database.
 
