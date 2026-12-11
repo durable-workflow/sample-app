@@ -15,14 +15,17 @@ preflight file's SHA-256 before preparing Buildx. The disposable checkout is
 Git-ignored; its Git metadata is excluded from the Docker context. The Dockerfile
 copies the central file directly from that local context into each PHP stage.
 A missing checkout or file fails the build; there is no external-image fallback
-or repository-local guard implementation.
+or repository-local guard implementation. `Dockerfile.dockerignore` limits the
+build context to the files the Dockerfile copies. For a local build, run
+`scripts/prepare-apt-build-source.sh` first.
 
 The preflight runs before each stage's first RUN reaches the Brotli APT helper,
-then again before the final stage's direct APT block and Playwright dependency
-installation. It uses stock shell/dpkg and needs no Python or package acquisition
-to establish the installed native APT/libapt pair.
+then again before the final stage's direct APT block. It uses stock shell/dpkg
+and needs no Python or package acquisition to establish the installed native
+APT/libapt pair.
 The shared startup qualification invokes it again inside the completed image
-after application preparation, retaining an explicit final installed-pair result.
+after the Codespace's post-create step, retaining an explicit final
+installed-pair result.
 
 The PR workflow builds untrusted native candidates with publication disabled.
 The seven-job publisher remains a separate explicit main-only dispatch, including

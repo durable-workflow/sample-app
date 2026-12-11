@@ -50,7 +50,7 @@ def protected_php_stages(source):
         for operation, argument in stage:
             if operation != "RUN":
                 continue
-            for boundary in re.finditer(r"\bapt-get\s+(?:update|upgrade|install|purge)\b|\bplaywright\s+install\b[^;]*--with-deps", argument):
+            for boundary in re.finditer(r"\bapt-get\s+(?:update|upgrade|install|purge)\b", argument):
                 assert argument.rfind(GUARD, 0, boundary.start()) >= 0, "APT boundary has no preceding preflight in its RUN"
 
 
@@ -68,14 +68,12 @@ class BookwormConsumerTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "first RUN"):
             protected_php_stages(bad)
 
-    def test_later_apt_and_playwright_guards_cannot_be_removed(self):
+    def test_the_later_apt_guard_cannot_be_removed(self):
         continuation = " " + chr(92) + chr(10) + "    "
-        for following in ["apt-get update", "PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=120000 playwright install"]:
-            with self.subTest(boundary=following):
-                bad = self.source.replace(GUARD + ";" + continuation + following, following, 1)
-                self.assertTrue(self.source != bad, "The later-guard mutation must change the source")
-                with self.assertRaisesRegex(AssertionError, "APT boundary"):
-                    protected_php_stages(bad)
+        bad = self.source.replace(GUARD + ";" + continuation + "apt-get update", "apt-get update", 1)
+        self.assertTrue(self.source != bad, "The later-guard mutation must change the source")
+        with self.assertRaisesRegex(AssertionError, "APT boundary"):
+            protected_php_stages(bad)
 
     def test_missing_central_context_has_no_external_copy_fallback(self):
         bad = self.source.replace("COPY " + CONTEXT_SOURCE, "COPY --from=unreviewed-guard " + CONTEXT_SOURCE, 1)
@@ -90,11 +88,18 @@ class BookwormConsumerTests(unittest.TestCase):
         self.assertIn(".central-apt-source/.git", patterns)
         self.assertIn("/.central-apt-source/", (ROOT / ".gitignore").read_text().splitlines())
 
+    def test_the_image_context_allowlist_admits_the_guard_but_not_git_metadata(self):
+        lines = [line.strip() for line in (ROOT / ".devcontainer/docker/Dockerfile.dockerignore").read_text().splitlines()
+                 if line.strip() and not line.startswith("#")]
+        self.assertEqual("*", lines[0])
+        self.assertIn("!" + CONTEXT_SOURCE, lines)
+        self.assertFalse(any(line.startswith("!.central-apt-source/.git") or line == "!.central-apt-source" for line in lines))
+
     def test_completed_image_qualification_rechecks_the_installed_pair(self):
         qualification = (ROOT / "scripts/ci/qualify-devcontainer-image.sh").read_text()
-        invocation = '"${compose[@]}" exec -T --user root laravel ' + GUARD
+        invocation = '"${compose[@]}" exec -T --user root workspace ' + GUARD
         self.assertIn(invocation, qualification)
-        self.assertGreater(qualification.index(invocation), qualification.index("run_in_ready_devcontainer laravel .devcontainer/post-create.sh"))
+        self.assertGreater(qualification.index(invocation), qualification.index("run_in_ready_devcontainer workspace .devcontainer/post-create.sh"))
 
 
 if __name__ == "__main__":

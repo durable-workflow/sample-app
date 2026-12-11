@@ -7,19 +7,15 @@ on:
       - .devcontainer/**
       - .github/workflows/devcontainer-image.yml
       - .github/workflows/devcontainer-image-pr.yml
-      - playground/**
+      - apps/python-django/**
+      - docker/brotli/**
+      - docker/go-tools/**
+      - docker/install-npm.sh
+      - docker/python/**
       - polyglot/qualified-artifact-tuple.json
-      - app/Console/Commands/Init.php
-      - composer.json
-      - composer.lock
-      - docker/**
-      - microservice/composer.json
-      - microservice/composer.lock
-      - package.json
-      - package-lock.json
+      - scripts/ci/devcontainer-identity.sh
       - scripts/ci/qualify-devcontainer-image.sh
-      - scripts/playground
-      - scripts/resolve-current-artifacts.sh
+      - scripts/dev
 
 permissions:
   contents: read

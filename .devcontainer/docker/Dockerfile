@@ -59,76 +59,6 @@ RUN set -eux; \
     rustc --version; \
     cargo --version
 
-FROM mariadb:11.4.13@sha256:d1891ede5a559f1086f55053bb8cc1569b0298338c4d72d71725a7f74f6ba620 AS mysql-seed
-
-ENV MYSQL_ROOT_PASSWORD=password \
-    MYSQL_ROOT_HOST=% \
-    MYSQL_DATABASE=sample \
-    MYSQL_USER=laravel \
-    MYSQL_PASSWORD=password
-
-COPY .devcontainer/docker/create-testing-database.sh /docker-entrypoint-initdb.d/10-create-testing-database.sh
-COPY .devcontainer/schema/mysql-schema.sql /docker-entrypoint-initdb.d/20-sample-app-schema.sql
-
-RUN set -eux; \
-    docker-entrypoint.sh mariadbd \
-        --innodb-flush-method=nosync \
-        --innodb-flush-log-at-trx-commit=0 \
-        --innodb-doublewrite=OFF \
-        --innodb-file-per-table=OFF \
-        --innodb-buffer-pool-size=64M \
-        --innodb-log-file-size=16M \
-        --performance-schema=OFF \
-        --skip-name-resolve & \
-    database_pid="$!"; \
-    database_ready=0; \
-    for attempt in $(seq 1 180); do \
-        if healthcheck.sh --connect --innodb_initialized \
-            && mariadb \
-                --protocol=tcp \
-                --host=127.0.0.1 \
-                --user="$MYSQL_USER" \
-                --password="$MYSQL_PASSWORD" \
-                --database="$MYSQL_DATABASE" \
-                --batch \
-                --skip-column-names \
-                --execute='SELECT 1' \
-                >/dev/null; then \
-            database_ready=1; \
-            break; \
-        fi; \
-        sleep 1; \
-    done; \
-    if [ "$database_ready" != 1 ]; then \
-        echo 'Timed out while creating the Codespaces MySQL seed.' >&2; \
-        exit 1; \
-    fi; \
-    migration_count="$(mariadb \
-        --user="$MYSQL_USER" \
-        --password="$MYSQL_PASSWORD" \
-        --database="$MYSQL_DATABASE" \
-        --batch \
-        --skip-column-names \
-        --execute='SELECT COUNT(*) FROM migrations')"; \
-    test "$migration_count" = 50; \
-    mariadb-admin \
-        --user=root \
-        --password="$MYSQL_ROOT_PASSWORD" \
-        --protocol=socket \
-        shutdown; \
-    wait "$database_pid"; \
-    rm -f /var/lib/mysql/auto.cnf; \
-    touch /var/lib/mysql/.sample-app-codespaces-seed; \
-    tar \
-        --create \
-        --file=/tmp/sample-app-mysql-seed.tar \
-        --format=posix \
-        --numeric-owner \
-        --sort=name \
-        --directory=/var/lib/mysql \
-        .; \
-    test -s /tmp/sample-app-mysql-seed.tar
-
 FROM php:8.4.28-cli-bookworm@sha256:85da896b3eeb8bcd83fe612e51a529b7d5983a1fab92ef5f63c7ac6e2842fc46
 
 COPY .central-apt-source/docker/apt/require-fixed-bookworm-apt.sh /usr/local/share/sample-app/require-fixed-bookworm-apt.sh
@@ -138,29 +68,28 @@ RUN /bin/sh /usr/local/share/sample-app/require-fixed-bookworm-apt.sh \
     && php /usr/local/share/sample-app/brotli/verify-runtime.php \
     && rm -rf /var/lib/apt/lists/*
 
+
 ARG VCS_REF=unknown
 ARG DURABLE_WORKFLOW_CLI_VERSION
 
 LABEL org.opencontainers.image.title="Durable Workflow Sample App development container" \
-    org.opencontainers.image.description="Go, PHP, Python, Rust, Docker, dw, Node, Composer, and Chromium environment for the Durable Workflow Sample App" \
+    org.opencontainers.image.description="Go, PHP, Python, Rust, Node, Docker and dw environment for the Durable Workflow Sample App's apps" \
     org.opencontainers.image.source="https://github.com/durable-workflow/sample-app" \
     org.opencontainers.image.revision="${VCS_REF}" \
     org.opencontainers.image.licenses="MIT"
 
 ENV DEBIAN_FRONTEND=noninteractive \
-    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
     TZ=UTC \
-    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
-    VIRTUAL_ENV=/opt/sample-app-playground/python \
     RUSTUP_HOME=/usr/local/rustup \
-    CARGO_HOME=/home/laravel/.cargo \
-    CARGO_TARGET_DIR=/opt/sample-app-playground/cargo-target \
+    CARGO_HOME=/home/dev/.cargo \
     CARGO_INCREMENTAL=0 \
     CARGO_PROFILE_DEV_DEBUG=0 \
+    GOTOOLCHAIN=local \
+    COMPOSER_HOME=/home/dev/.composer \
     DURABLE_WORKFLOW_CLI_VERSION=${DURABLE_WORKFLOW_CLI_VERSION} \
-    PATH=/opt/sample-app-playground/python/bin:/usr/local/cargo/bin:/usr/local/go/bin:${PATH}
+    PATH=/home/dev/.cargo/bin:/usr/local/cargo/bin:/usr/local/go/bin:/home/dev/go/bin:${PATH}
 
-WORKDIR /var/www/html
+WORKDIR /workspaces
 
 COPY --from=node /usr/local/ /usr/local/
 COPY --from=composer /usr/bin/composer /usr/local/bin/composer
@@ -170,10 +99,11 @@ COPY --from=go-tools /out/gosu /usr/local/bin/gosu
 COPY --from=go-tools /usr/local/go /usr/local/go
 COPY --from=rust /usr/local/cargo /usr/local/cargo
 COPY --from=rust /usr/local/rustup /usr/local/rustup
-COPY docker/install-phpredis.sh /usr/local/bin/install-phpredis
 COPY docker/install-npm.sh /usr/local/bin/install-npm
 COPY .devcontainer/docker/verify-php-trust.php .devcontainer/docker/verify-node-trust.mjs /usr/local/share/sample-app/
 
+# PHP extensions the apps need beyond the official image's defaults; Go and
+# Rust builds use the compiler toolchain kept at the end.
 RUN set -eux; \
     php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 4 && PHP_VERSION_ID >= 80428 ? 0 : 1);'; \
     php /usr/local/share/sample-app/verify-php-trust.php "$(command -v composer)"; \
@@ -185,39 +115,22 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
-        default-mysql-client \
-        ffmpeg \
         git \
-        libcap2-bin \
-        libcurl4-openssl-dev \
-        libfreetype6-dev \
         libicu-dev \
-        libjpeg62-turbo-dev \
-        libonig-dev \
-        libpng-dev \
-        libsqlite3-dev \
         libzip-dev \
         openssh-server \
         python3 \
         python3-venv \
-        redis-tools \
         ripgrep \
         sqlite3 \
-        supervisor \
         unzip \
+        xz-utils \
         zip; \
-    docker-php-ext-configure gd --with-freetype --with-jpeg; \
     docker-php-ext-install -j"$(nproc)" \
         bcmath \
-        curl \
-        gd \
         intl \
-        mbstring \
         pcntl \
-        pdo_mysql \
-        pdo_sqlite \
         zip; \
-    sh /usr/local/bin/install-phpredis; \
     extension_libraries=/tmp/php-extension-libraries; \
     runtime_packages=/tmp/php-runtime-packages; \
     find /usr/local/lib/php/extensions -type f -name '*.so' -exec ldd '{}' ';' \
@@ -245,15 +158,9 @@ RUN set -eux; \
     xargs -r apt-mark manual < "$runtime_packages"; \
     apt-get purge -y --auto-remove \
         ${PHPIZE_DEPS} \
-        libcurl4-openssl-dev \
-        libfreetype6-dev \
         libicu-dev \
-        libjpeg62-turbo-dev \
-        libonig-dev \
-        libpng-dev \
-        libsqlite3-dev \
         libzip-dev; \
-    for extension in bcmath curl gd intl mbstring pcntl pdo_mysql pdo_sqlite redis zip; do \
+    for extension in bcmath curl intl mbstring pcntl pdo_sqlite zip; do \
         if ! php --ri "$extension" >/dev/null; then \
             echo "Required PHP extension is unavailable after build dependency cleanup: ${extension}" >&2; \
             exit 1; \
@@ -261,18 +168,14 @@ RUN set -eux; \
     done; \
     apt-get install -y --no-install-recommends build-essential pkg-config; \
     php /usr/local/share/sample-app/brotli/verify-runtime.php; \
-    groupadd --gid 1000 laravel; \
-    useradd --create-home --gid laravel --shell /bin/bash --uid 1000 laravel; \
-    passwd --delete laravel; \
-    install -d -m 0775 -o laravel -g laravel /home/laravel/.cargo /home/laravel/.composer /ms-playwright /var/www/html; \
+    groupadd --gid 1000 dev; \
+    useradd --create-home --gid dev --shell /bin/bash --uid 1000 dev; \
+    passwd --delete dev; \
+    install -d -m 0775 -o dev -g dev /home/dev/.cargo /home/dev/.composer /home/dev/go /workspaces; \
     ln -s /usr/bin/python3 /usr/local/bin/python; \
-    ln -s "$VIRTUAL_ENV/bin/pip" /usr/local/bin/pip; \
-    ln -s "$VIRTUAL_ENV/bin/pip3" /usr/local/bin/pip3; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/* /var/tmp/*; \
-    setcap 'cap_net_bind_service=+ep' "$(command -v php)"; \
-    getcap "$(command -v php)" | grep -F 'cap_net_bind_service=ep'; \
-    install -d -m 0700 -o laravel -g laravel /home/laravel/.ssh; \
+    install -d -m 0700 -o dev -g dev /home/dev/.ssh; \
     install -d -m 0755 /run/sshd; \
     printf '%s\n' \
         'KbdInteractiveAuthentication no' \
@@ -287,6 +190,8 @@ RUN set -eux; \
 
 COPY polyglot/qualified-artifact-tuple.json /usr/local/share/sample-app/qualified-artifact-tuple.json
 
+# npm with its patched bundled undici, the dw CLI from the qualified tuple, and
+# the Laravel CLI that go-laravel's bin/dev runs.
 RUN set -eux; \
     php /usr/local/share/sample-app/verify-php-trust.php "$(command -v composer)"; \
     node /usr/local/share/sample-app/verify-node-trust.mjs; \
@@ -298,140 +203,48 @@ RUN set -eux; \
         DURABLE_WORKFLOW_INSTALL_DIR=/usr/local/bin \
         sh /tmp/dw-install.sh; \
     rm /tmp/dw-install.sh; \
-    dw --version
+    dw --version; \
+    laravel_cli_version=0.5.2; \
+    case "$(dpkg --print-architecture)" in \
+        amd64) laravel_cli_target=x86_64-unknown-linux-gnu; laravel_cli_sha256=837225f490ed5ae5e698a753eaa761b29e500c4e718c97bfab1ba0fda6dd281e ;; \
+        arm64) laravel_cli_target=aarch64-unknown-linux-gnu; laravel_cli_sha256=94e863999443460668774ad24303520bab859eb87a9f3d14a5e433cbc171e8f1 ;; \
+        *) echo 'Unsupported Laravel CLI architecture' >&2; exit 1 ;; \
+    esac; \
+    curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL \
+        "https://github.com/laravel/cli-releases/releases/download/v${laravel_cli_version}/laravel-cli-${laravel_cli_target}.tar.xz" \
+        -o /tmp/laravel-cli.tar.xz; \
+    echo "${laravel_cli_sha256}  /tmp/laravel-cli.tar.xz" | sha256sum --check --strict -; \
+    install -d /usr/local/lib/laravel-cli; \
+    tar --extract --xz --file=/tmp/laravel-cli.tar.xz --strip-components=1 --directory=/usr/local/lib/laravel-cli; \
+    ln -s /usr/local/lib/laravel-cli/laravel /usr/local/bin/laravel; \
+    rm /tmp/laravel-cli.tar.xz; \
+    laravel --version
 
-COPY playground/templates/python/requirements.txt /tmp/sample-app-python-playground-requirements.txt
 COPY .devcontainer/docker/verify-python-trust.py /usr/local/share/sample-app/verify-python-trust.py
 COPY docker/python /usr/local/share/sample-app/python
 
+# Every virtual environment, such as python-django's .venv, starts from the
+# patched pip and setuptools seeds instead of Debian's.
 RUN set -eux; \
-    python_sdk_version="$(php -r '$tuple = json_decode(file_get_contents("/usr/local/share/sample-app/qualified-artifact-tuple.json"), true, flags: JSON_THROW_ON_ERROR); echo $tuple["artifacts"]["sdk-python"];')"; \
-    python_distribution_version="$(printf '%s' "$python_sdk_version" | sed 's/-rc\./rc/')"; \
     python3 /usr/local/share/sample-app/python/build-pip.py /tmp/sample-app-python-wheels --seed; \
-    python3 -m venv "$VIRTUAL_ENV"; \
-    "$VIRTUAL_ENV/bin/python" -I -m pip --isolated --disable-pip-version-check install \
-        --no-index --no-deps --upgrade /tmp/sample-app-python-wheels/*.whl; \
     rm -rf /tmp/sample-app-python-wheels; \
-    "$VIRTUAL_ENV/bin/python" /usr/local/share/sample-app/verify-python-trust.py --pip-only; \
-    "$VIRTUAL_ENV/bin/pip" install \
-        --no-input \
-        --no-cache-dir \
-        --disable-pip-version-check \
-        --requirement /tmp/sample-app-python-playground-requirements.txt \
-        "durable-workflow==${python_distribution_version}"; \
-    EXPECTED_PYTHON_SDK="$python_distribution_version" \
-        "$VIRTUAL_ENV/bin/python" -c 'import durable_workflow, importlib.metadata as metadata, os; assert metadata.version("durable-workflow") == os.environ["EXPECTED_PYTHON_SDK"]'; \
-    rm /tmp/sample-app-python-playground-requirements.txt; \
-    chown -R laravel:laravel /opt/sample-app-playground; \
-    chmod -R g=u /opt/sample-app-playground
-
-COPY --chown=laravel:laravel playground/php-runtime/composer.json playground/php-runtime/composer.lock /opt/sample-app-playground/php/
-
-RUN set -eux; \
-    gosu laravel env COMPOSER_HOME=/home/laravel/.composer composer install \
-        --working-dir=/opt/sample-app-playground/php \
-        --prefer-dist \
-        --no-dev \
-        --no-interaction \
-        --no-progress \
-        --no-plugins \
-        --no-scripts; \
-    gosu laravel test -s /opt/sample-app-playground/php/vendor/durable-workflow/sdk/examples/bootstrap.php; \
-    gosu laravel test -s /opt/sample-app-playground/php/vendor/durable-workflow/sdk/docs/quickstart-contract.json; \
-    chmod -R g=u /opt/sample-app-playground/php
-
-COPY --chown=laravel:laravel playground/templates/rust /tmp/sample-app-rust-playground
-
-RUN set -eux; \
-    install -d -m 0775 -o laravel -g laravel "$CARGO_HOME" "$CARGO_TARGET_DIR"; \
-    gosu laravel cargo build \
-        --locked \
-        --manifest-path=/tmp/sample-app-rust-playground/Cargo.toml \
-        --bins; \
-    install -d -m 0755 /usr/local/share/sample-app/rust; \
-    install -m 0644 /tmp/sample-app-rust-playground/Cargo.toml \
-        /tmp/sample-app-rust-playground/Cargo.lock /usr/local/share/sample-app/rust/; \
-    find "$CARGO_HOME/registry/src" -type f -name Cargo.lock -delete; \
-    rm -rf "$CARGO_TARGET_DIR/debug/incremental" /tmp/sample-app-rust-playground; \
-    gosu laravel test -d "$CARGO_HOME/registry/cache"; \
-    gosu laravel test -d "$CARGO_TARGET_DIR/debug/deps"; \
-    chmod -R g=u "$CARGO_HOME" "$CARGO_TARGET_DIR"
-
-COPY package-lock.json /tmp/sample-app-package-lock.json
-
-RUN set -eux; \
-    playwright_version="$(node -e 'const lock = require("/tmp/sample-app-package-lock.json"); process.stdout.write(lock.packages["node_modules/playwright"].version)')"; \
-    test -n "$playwright_version"; \
-    npm install --global --no-audit --no-fund "playwright@${playwright_version}"; \
-    /bin/sh /usr/local/share/sample-app/require-fixed-bookworm-apt.sh; \
-    PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=120000 playwright install --with-deps --only-shell chromium; \
     python3 /usr/local/share/sample-app/python/build-pip.py --clean-seeds; \
     rm /usr/local/share/sample-app/python/build-pip.py /usr/local/share/sample-app/python/pip-urllib3.patch; \
-    apt-get clean; \
-    rm -rf /var/lib/apt/lists/* /var/tmp/*
-
-COPY --chown=laravel:laravel composer.json composer.lock /var/www/html/
-COPY --chown=laravel:laravel microservice/composer.json microservice/composer.lock /var/www/html/microservice/
-
-RUN set -eux; \
-    for dependency_dir in /var/www/html /var/www/html/microservice; do \
-        install -d -m 0775 -o laravel -g laravel "${dependency_dir}/vendor"; \
-        for writable_path in "$dependency_dir" "${dependency_dir}/vendor"; do \
-            if ! gosu laravel test -w "$writable_path"; then \
-                echo "Composer seed path is not writable by laravel: ${writable_path}" >&2; \
-                exit 1; \
-            fi; \
-        done; \
-        COMPOSER_HOME=/home/laravel/.composer gosu laravel composer validate \
-            --working-dir="$dependency_dir" \
-            --strict \
-            --check-lock \
-            --no-check-all \
-            --no-interaction; \
-        COMPOSER_HOME=/home/laravel/.composer gosu laravel composer install \
-            --working-dir="$dependency_dir" \
-            --prefer-dist \
-            --no-interaction \
-            --no-plugins \
-            --no-progress \
-            --no-scripts; \
-        gosu laravel test -s "${dependency_dir}/vendor/autoload.php"; \
-        gosu laravel php -r '$tuple = json_decode(file_get_contents("/usr/local/share/sample-app/qualified-artifact-tuple.json"), true, flags: JSON_THROW_ON_ERROR); require $argv[1]."/vendor/autoload.php"; $expected = $tuple["artifacts"]["workflow"]; $actual = Composer\InstalledVersions::getPrettyVersion("durable-workflow/workflow"); if ($actual !== $expected) { fwrite(STDERR, "Workflow version in {$argv[1]}: expected {$expected}, found {$actual}\n"); exit(1); } echo "Verified Workflow {$actual} in {$argv[1]}\n";' "$dependency_dir"; \
-        chmod -R g=u "${dependency_dir}/vendor"; \
-    done; \
-    rm -rf /home/laravel/.composer/cache; \
-    if test -e /home/laravel/.composer/auth.json; then \
-        echo 'Composer credentials must not be baked into the development image.' >&2; \
-        exit 1; \
-    fi; \
-    chmod -R g=u /home/laravel/.composer; \
+    chmod -R g=u /home/dev/.cargo /home/dev/.composer /home/dev/go; \
     rm -rf /tmp/* /var/tmp/*
 
-ENV COMPOSER_HOME=/home/laravel/.composer
-
-COPY --from=mysql-seed /tmp/sample-app-mysql-seed.tar /usr/local/share/sample-app/mysql-datadir.tar
 COPY .devcontainer/docker/start-container /usr/local/bin/start-container
 COPY .devcontainer/docker/wait-for-identity-ready /usr/local/bin/wait-for-devcontainer-identity
-COPY .devcontainer/docker/seed-mysql-volume /usr/local/bin/seed-mysql-volume
 COPY .devcontainer/docker/verify-prepared-permissions /usr/local/bin/verify-prepared-permissions
-COPY .devcontainer/docker/verify-dependencies /usr/local/bin/verify-devcontainer-dependencies
 COPY .devcontainer/docker/verify-image.sh /usr/local/bin/verify-devcontainer-image
-COPY .devcontainer/docker/with-disposable-composer-state /usr/local/bin/with-disposable-composer-state
-COPY .devcontainer/docker/with-group-shared-umask /usr/local/bin/with-group-shared-umask
-COPY .devcontainer/docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
-COPY .devcontainer/docker/php.ini /usr/local/etc/php/conf.d/99-laravel.ini
 
-RUN chmod +x /usr/local/bin/seed-mysql-volume /usr/local/bin/start-container \
-        /usr/local/bin/verify-devcontainer-dependencies \
+RUN chmod +x /usr/local/bin/start-container \
         /usr/local/bin/verify-devcontainer-image /usr/local/bin/verify-prepared-permissions \
-        /usr/local/bin/with-disposable-composer-state \
-        /usr/local/bin/with-group-shared-umask \
         /usr/local/bin/wait-for-devcontainer-identity \
-    && DEVCONTAINER_DEPENDENCY_SCOPE=baked \
-        DEVCONTAINER_SSH_HOST_KEY_STATE=absent \
-        gosu laravel verify-devcontainer-image \
+    && DEVCONTAINER_SSH_HOST_KEY_STATE=absent \
+        gosu dev verify-devcontainer-image \
     && php /usr/local/share/sample-app/brotli/verify-runtime.php
 
-EXPOSE 22 80 5173
 
 ENTRYPOINT ["start-container"]
+CMD ["sleep", "infinity"]

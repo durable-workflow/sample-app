@@ -13,7 +13,6 @@ func createOrdersTable(ctx context.Context) error {
 		table.Integer("quantity")
 		table.BigInteger("amount_cents")
 		table.String("workflow_id").Unique()
-		table.String("run_id")
 		table.Timestamps()
 	})
 }

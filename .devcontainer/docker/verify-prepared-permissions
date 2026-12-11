@@ -21,7 +21,7 @@ for prepared_path in "$@"; do
             -quit
     )"
     if [[ -n "$failing_entry" ]]; then
-        echo "Prepared development dependency is not writable through the laravel group: ${failing_entry}." >&2
+        echo "Prepared development dependency is not writable through the dev group: ${failing_entry}." >&2
         exit 1
     fi
 done

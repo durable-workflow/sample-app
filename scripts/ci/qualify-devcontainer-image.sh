@@ -2,7 +2,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-compose_file="${repo_root}/.devcontainer/docker/docker-compose.yml"
+compose_file="${repo_root}/.devcontainer/compose.yaml"
 image="${1:?Usage: qualify-devcontainer-image.sh IMAGE PLATFORM}"
 platform="${2:?Usage: qualify-devcontainer-image.sh IMAGE PLATFORM}"
 max_seconds="${DEVCONTAINER_MAX_STARTUP_SECONDS:-600}"
@@ -87,19 +87,13 @@ if [[ -n "$expected_revision" ]]; then
 fi
 
 suffix="$(printf '%s-%s' "$image" "$platform" | sha256sum | cut -c1-12)"
-export COMPOSE_PROJECT_NAME="sample-app-devcontainer-${suffix}"
+export COMPOSE_PROJECT_NAME="${DEVCONTAINER_COMPOSE_PROJECT_NAME:-sample-app-devcontainer-${suffix}}"
 export DOCKER_DEFAULT_PLATFORM="$platform"
 export SAMPLE_APP_DEVCONTAINER_IMAGE="$image"
 export SAMPLE_APP_DEVCONTAINER_PULL_POLICY=never
 export SAMPLE_APP_UID="$(id -u)"
-export DB_DATABASE=sample
-export DB_USERNAME=laravel
-export DB_PASSWORD=password
-export APP_PORT=18080
-export MICROSERVICE_PORT=18001
-export VITE_PORT=15173
-export FORWARD_DB_PORT=13306
-export FORWARD_REDIS_PORT=16379
+# Codespaces mounts the repository's parent at /workspaces, as compose.yaml does.
+export DEVCONTAINER_WORKDIR="/workspaces/$(basename "$repo_root")"
 
 compose=(docker compose --file "$compose_file")
 
@@ -115,32 +109,25 @@ cleanup() {
 }
 trap cleanup EXIT
 
-"${compose[@]}" pull mysql redis
-"${compose[@]}" up --detach --no-build mysql redis
-"${compose[@]}" up --detach --no-build laravel microservice
-run_in_ready_devcontainer laravel .devcontainer/post-create.sh
+"${compose[@]}" pull server waterline
+"${compose[@]}" up --detach --no-build
+run_in_ready_devcontainer workspace .devcontainer/post-create.sh
 "${compose[@]}" up --detach --no-build --wait
 
 # The complete image inventory includes root-owned build sources and tools.
-"${compose[@]}" exec -T --user root laravel /bin/sh /usr/local/share/sample-app/require-fixed-bookworm-apt.sh
-"${compose[@]}" exec -T --user root laravel php /usr/local/share/sample-app/brotli/verify-runtime.php
+"${compose[@]}" exec -T --user root workspace /bin/sh /usr/local/share/sample-app/require-fixed-bookworm-apt.sh
+"${compose[@]}" exec -T --user root workspace php /usr/local/share/sample-app/brotli/verify-runtime.php
 
-run_in_ready_devcontainer laravel bash -euc '
-  for command in php composer python3 rustc cargo go dw rg node npm docker; do
-    command -v "$command" >/dev/null
-  done
+# The toolchains, the Server and Waterline on the workspace's localhost, and
+# one app's scenario end to end against that Server.
+run_in_ready_devcontainer workspace bash -euc '
+  verify-devcontainer-image
   docker compose version >/dev/null
-  curl --fail --silent http://localhost/up >/dev/null
-  curl --fail --silent http://localhost/ >/dev/null
-  composer validate --strict --check-lock --no-check-all --no-interaction
-  cargo check --bins --locked --offline --manifest-path=playground/templates/rust/Cargo.toml >/dev/null
-  scripts/playground doctor
+  scripts/dev up | grep -Fx "Server     http://localhost:8080"
+  curl --fail --silent http://localhost:8090/up >/dev/null
+  scripts/dev test python-django
 '
-"${compose[@]}" exec -T --user laravel laravel node docker/playwright-smoke.js
-"${compose[@]}" exec -T laravel sshd -t
-"${compose[@]}" exec -T mysql mariadb \
-  --user=laravel --password=password --database=sample \
-  --batch --skip-column-names --execute='SELECT 1' | grep -Fx 1
+"${compose[@]}" exec -T workspace sshd -t
 
 tracked_after="$(git -C "$repo_root" status --porcelain --untracked-files=no)"
 if [[ "$tracked_after" != "$tracked_before" ]]; then

@@ -1,17 +1,11 @@
-import copy
 import datetime as dt
-import hashlib
 import importlib.util
 import json
 import pathlib
-import subprocess
 import tempfile
 import unittest
-from unittest import mock
 
 DIRECTORY = pathlib.Path(__file__).resolve().parents[2] / "scripts/ci"
-RUST_SDK = "pkg:cargo/durable-workflow@" + json.loads(
-    (DIRECTORY.parents[1] / "polyglot/qualified-artifact-tuple.json").read_text())["artifacts"]["sdk-rust"]
 SPEC = importlib.util.spec_from_file_location("devcontainer_scan", DIRECTORY / "scan-devcontainer-image.py")
 SCAN = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SCAN)
@@ -187,103 +181,15 @@ class ScanPolicyTests(unittest.TestCase):
                 SCAN.database_metadata(path, now)
 
 
-class CargoInventoryTests(unittest.TestCase):
+class GeneratorTests(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads((DIRECTORY / "devcontainer-security.json").read_text())
-        self.expected = {RUST_SDK, "pkg:cargo/rustls@0.23.45"}
-        self.digest = "a" * 64
-        self.spdx = {"creationInfo": {"creators": [self.policy["sbom_creator"]]}, "packages": [
-            {"name": key.split("/")[-1].split("@")[0], "versionInfo": key.rsplit("@", 1)[-1],
-             "sourceInfo": self.policy["cargo_source"],
-             "externalRefs": [{"referenceType": "purl", "referenceLocator": key}]} for key in sorted(self.expected)]}
-        self.spdx["files"] = [{"fileName": self.policy["cargo_lock_path"],
-                               "checksums": [{"algorithm": "SHA256", "checksumValue": self.digest}]}]
 
-    def verify(self):
-        return SCAN.verify_cargo_inventory(self.spdx, self.expected, self.digest, self.policy)
-
-    def test_exact_authoritative_graph_is_required(self):
-        self.assertEqual(self.verify(), 2)
-        self.spdx["packages"].pop()
-        with self.assertRaisesRegex(ValueError, "omitted or changed"):
-            self.verify()
-
-    def test_cached_dependency_graph_cannot_be_substituted(self):
-        self.spdx["packages"][0]["sourceInfo"] = "acquired package info from rust cargo manifest: /home/laravel/.cargo/registry/src/unreviewed/Cargo.lock"
-        with self.assertRaisesRegex(ValueError, "authoritative"):
-            self.verify()
-
-    def test_other_cargo_graphs_remain_visible_without_replacing_the_authoritative_graph(self):
-        extra = copy.deepcopy(self.spdx["packages"][0])
-        extra["sourceInfo"] = "acquired package info from rust cargo manifest: /vendor/sdk/tests/Cargo.lock"
-        self.spdx["packages"].append(extra)
-        self.assertEqual(self.verify(), 2)
-        self.assertEqual(len(self.spdx["packages"]), 3)
-
-    def test_duplicate_or_inconsistent_package_version_is_refused(self):
-        self.spdx["packages"][0]["versionInfo"] += ".new"
-        with self.assertRaisesRegex(ValueError, "disagrees"):
-            self.verify()
-        self.spdx["packages"][0]["versionInfo"] = self.spdx["packages"][0]["externalRefs"][0]["referenceLocator"].rsplit("@", 1)[-1]
-        name = self.spdx["packages"][0]["name"]
-        self.spdx["packages"][0]["name"] = "unreviewed"
-        with self.assertRaisesRegex(ValueError, "disagrees"):
-            self.verify()
-        self.spdx["packages"][0]["name"] = name
-        self.spdx["packages"].append(dict(self.spdx["packages"][0]))
-        with self.assertRaisesRegex(ValueError, "duplicate"):
-            self.verify()
-
-    def test_unpinned_generator_version_is_refused(self):
-        self.spdx["creationInfo"]["creators"] = ["Tool: syft-unreviewed"]
-        with self.assertRaisesRegex(ValueError, "pinned generator"):
-            self.verify()
-
-    def test_retained_lock_file_digest_must_be_unambiguous_and_exact(self):
-        file = self.spdx["files"][0]
-        for files in [[], [dict(file, fileName="different/Cargo.lock")], [file, copy.deepcopy(file)],
-                      [dict(file, checksums=[])],
-                      [dict(file, checksums=[{"algorithm": "SHA256", "checksumValue": "b" * 64}])],
-                      [dict(file, checksums=file["checksums"] * 2)]]:
-            with self.subTest(files=files):
-                self.spdx["files"] = files
-                with self.assertRaisesRegex(ValueError, "Cargo.lock"):
-                    self.verify()
-
-    def test_source_lock_includes_the_published_sdk_and_declared_direct_dependencies(self):
-        revision = subprocess.check_output(["git", "-C", str(DIRECTORY.parents[1]), "rev-parse", "HEAD"], text=True).strip()
-        expected, digest = SCAN.expected_cargo_inventory(revision)
-        self.assertIn(RUST_SDK, expected)
-        self.assertIn("pkg:cargo/serde_json@1.0.157", expected)
-        self.assertIn("pkg:cargo/tokio@1.47.1", expected)
-        self.assertNotIn("pkg:cargo/durable-workflow-sample-playground@0.1.0", expected)
-        self.assertRegex(digest, r"^[a-f0-9]{64}$")
-
-    def test_rescan_uses_the_attested_lock_after_the_checkout_advances(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = pathlib.Path(directory)
-            git = ["git", "-C", directory, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
-                   "-c", "commit.gpgsign=false"]
-            subprocess.run(git + ["init", "--quiet"], check=True)
-            lock = root / "playground/templates/rust/Cargo.lock"
-            lock.parent.mkdir(parents=True)
-            script_directory = root / "scripts/ci"
-            script_directory.mkdir(parents=True)
-            published_lock = b'[[package]]\nname = "demo"\nversion = "1.0"\nsource = "registry+fixture"\n'
-            lock.write_bytes(published_lock)
-            subprocess.run(git + ["add", str(lock)], check=True)
-            subprocess.run(git + ["commit", "--quiet", "-m", "Published"], check=True)
-            published = subprocess.check_output(git + ["rev-parse", "HEAD"], text=True).strip()
-
-            lock.write_bytes(published_lock.replace(b"1.0", b"2.0"))
-            subprocess.run(git + ["commit", "--quiet", "-am", "New lock"], check=True)
-            unrelated = subprocess.check_output(git + ["commit-tree", "HEAD^{tree}", "-m", "Unrelated"], text=True).strip()
-
-            with mock.patch.object(SCAN, "DIRECTORY", script_directory):
-                self.assertEqual(SCAN.expected_cargo_inventory(published),
-                                 ({"pkg:cargo/demo@1.0"}, hashlib.sha256(published_lock).hexdigest()))
-                with self.assertRaisesRegex(ValueError, "checked-out history"):
-                    SCAN.expected_cargo_inventory(unrelated)
+    def test_platform_sbom_must_name_the_pinned_generator(self):
+        SCAN.verify_generator({"creationInfo": {"creators": [self.policy["sbom_creator"]]}}, self.policy)
+        for spdx in ({}, {"creationInfo": {"creators": ["Tool: syft-unreviewed"]}}):
+            with self.subTest(spdx=spdx), self.assertRaisesRegex(ValueError, "pinned generator"):
+                SCAN.verify_generator(spdx, self.policy)
 
 
 class DebianSourceIdentityTests(unittest.TestCase):

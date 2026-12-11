@@ -29,10 +29,9 @@ Ctrl+C or `SIGTERM` stops both.
    the query, or reads the result once the workflow has closed.
 4. [`main.go`](main.go): settings from the environment and the worker.
 
-The Go SDK sends signals and queries to an exact run, so the app keeps the run
-ID that the Server returned for each order. This sample keeps them in memory,
-so restarting `serve` forgets earlier orders. Save the run ID with the order in
-a real app.
+The app stores nothing itself. Each order's workflow ID is `order-<order_id>`,
+and `client.SelectWorkflow` finds that workflow's current run on the Server, so
+any `serve` process, including one restarted later, can answer for any order.
 
 ## Use your own Server
 

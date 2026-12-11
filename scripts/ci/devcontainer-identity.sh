@@ -19,5 +19,5 @@ run_in_ready_devcontainer() {
     shift
 
     wait_for_devcontainer_identity "$service" || return
-    "${compose[@]}" exec -T --user laravel "$service" "$@"
+    "${compose[@]}" exec -T --user dev ${DEVCONTAINER_WORKDIR:+--workdir "$DEVCONTAINER_WORKDIR"} "$service" "$@"
 }
