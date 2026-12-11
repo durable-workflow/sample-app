@@ -2,7 +2,7 @@
 
 A [Django](https://www.djangoproject.com) 5.2 project that runs the shared
 order-approval scenario with the Durable Workflow Python SDK,
-[`durable-workflow`](https://pypi.org/project/durable-workflow/) 2.43.0.
+[`durable-workflow`](https://pypi.org/project/durable-workflow/) 2.44.0.
 Django serves the page and the JSON endpoints; a management command runs the
 worker. Orders live in their workflows, so there is no database.
 
@@ -32,7 +32,9 @@ runs `manage.py runserver` and `manage.py run_worker` together.
 
 ## Use your own Server
 
-Settings come from the environment ([`shop/settings.py`](shop/settings.py)):
+Settings come from the environment. `Client.from_env()` in
+[`orders/client.py`](orders/client.py) reads the Server URL, token and
+namespace, and [`shop/settings.py`](shop/settings.py) the task queue:
 
 ```bash
 export DURABLE_WORKFLOW_SERVER_URL=https://workflows.example.com
@@ -42,6 +44,12 @@ export DURABLE_WORKFLOW_TASK_QUEUE=orders-python-django
 export ORDER_APPROVAL_TIMEOUT_SECONDS=300
 apps/python-django/bin/dev
 ```
+
+The SDK also reads separate `DURABLE_WORKFLOW_CLIENT_TOKEN` and
+`DURABLE_WORKFLOW_WORKER_TOKEN`, which override the shared token for client
+requests and for the worker's task polling. `bin/dev` defaults the Server URL
+and token to the local Server's; `manage.py` on its own uses only what the
+environment sets.
 
 For production, serve `shop.wsgi` or `shop.asgi` with your usual server, set
 `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false` and `DJANGO_ALLOWED_HOSTS`, and run

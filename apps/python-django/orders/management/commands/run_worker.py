@@ -17,7 +17,7 @@ class Command(BaseCommand):
         asyncio.run(self.run_worker())
 
     async def run_worker(self):
-        task_queue = settings.DURABLE_WORKFLOW["TASK_QUEUE"]
+        task_queue = settings.DURABLE_WORKFLOW_TASK_QUEUE
         async with durable_workflow_client() as client:
             worker = Worker(
                 client,

@@ -6,7 +6,7 @@
   "artifacts": {
     "cli": "2.16.1",
     "sdk-php": "3.50.0",
-    "sdk-python": "2.43.0",
+    "sdk-python": "2.44.0",
     "sdk-rust": "5.12.0",
     "server": "3.51.1",
     "waterline": "2.25.7",

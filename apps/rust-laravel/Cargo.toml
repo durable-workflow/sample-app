@@ -10,7 +10,7 @@ publish = false
 name = "app"
 
 [dependencies]
-durable-workflow-laravel = "0.6.0"
+durable-workflow-laravel = "0.7.0"
 laravel-rust = { version = "=0.3.0", default-features = false, features = ["minijinja"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }

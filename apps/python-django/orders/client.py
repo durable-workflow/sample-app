@@ -1,11 +1,13 @@
-from django.conf import settings
 from durable_workflow import Client
 
 
 def durable_workflow_client() -> Client:
-    """A Server client for one request. Use it with ``async with``."""
-    config = settings.DURABLE_WORKFLOW
-    return Client(config["SERVER_URL"], token=config["AUTH_TOKEN"], namespace=config["NAMESPACE"])
+    """A Server client for one request. Use it with ``async with``.
+
+    The Server URL, token and namespace come from the shared
+    ``DURABLE_WORKFLOW_*`` environment variables.
+    """
+    return Client.from_env()
 
 
 def workflow_id(order_id: str) -> str:

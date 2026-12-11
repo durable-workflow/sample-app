@@ -12,18 +12,13 @@ pub fn configure() -> ApplicationBuilder {
             providers.add(DurableWorkflowServiceProvider::new().worker(workflows::register));
         })
         .with_config(|config, env| {
-            // These apps share the variable names in apps/README.md. The integration reads the
-            // other DURABLE_WORKFLOW_* settings itself.
+            // The integration reads the shared DURABLE_WORKFLOW_* settings in apps/README.md
+            // itself; this app only picks its port and its own default task queue.
             if let Some(port) = env.get("PORT") {
                 config.server.port = port;
             }
-            let durable_workflow = config.section_mut::<DurableWorkflowConfig>();
-            if durable_workflow.token.is_none() {
-                let token = env.get("DURABLE_WORKFLOW_AUTH_TOKEN");
-                durable_workflow.token = Some(token.unwrap_or_else(|| "dev-token".to_owned()));
-            }
             if env.get::<String>("DURABLE_WORKFLOW_TASK_QUEUE").is_none() {
-                durable_workflow.task_queue = "orders-rust-laravel".to_owned();
+                config.section_mut::<DurableWorkflowConfig>().task_queue = "orders-rust-laravel".to_owned();
             }
         })
         .with_routing(|routing, _| {
