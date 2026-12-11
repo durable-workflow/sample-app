@@ -12,57 +12,6 @@
   "exceptions": [
     {
       "ids": [
-        "CVE-2026-114613",
-        "GHSA-j586-36cw-2gc2",
-        "GHSA-6v7p-g79w-8964"
-      ],
-      "purl": "pkg:pypi/msgpack@1.1.2",
-      "requires_packages": [
-        "pkg:pypi/pip@26.2.2",
-        "pkg:pypi/pip@26.2.2+sample.1"
-      ],
-      "reason": "This exact pip wheel contains only msgpack's pure-Python fallback, not the affected C/Cython extension.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/280#issuecomment-6514801704",
-      "sources": [
-        "acquired package info from SBOM: /opt/sample-app-playground/python/lib/python3.11/site-packages/pip/_vendor/bom.cdx.json"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2025-47273",
-        "GHSA-5rjg-fvgr-3xxf"
-      ],
-      "purl": "pkg:pypi/setuptools@70.3.0",
-      "requires_packages": [
-        "pkg:pypi/pip@26.2.2",
-        "pkg:pypi/pip@26.2.2+sample.1"
-      ],
-      "reason": "This exact pip wheel vendors pkg_resources only. It does not contain the affected setuptools PackageIndex/download implementation.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/280#issuecomment-6514801704",
-      "sources": [
-        "acquired package info from SBOM: /opt/sample-app-playground/python/lib/python3.11/site-packages/pip/_vendor/bom.cdx.json"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2023-45853"
-      ],
-      "purl": "pkg:deb/debian/zlib1g@1:1.2.13.dfsg-1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/zlib1g/copyright, /var/lib/dpkg/info/zlib1g:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/zlib1g/copyright, /var/lib/dpkg/info/zlib1g:arm64.md5sums"
-      ],
-      "reason": "Bookworm does not build the affected MiniZip code from this exact src:zlib version; the reviewed image contains no MiniZip paths.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/280#issuecomment-6516787539",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2023-45853"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/zlib1g@1:1.2.13.dfsg-1"
-      ]
-    },
-    {
-      "ids": [
         "CVE-2023-45853"
       ],
       "purl": "pkg:deb/debian/zlib1g@1:1.2.13.dfsg-1+deb12u1",
@@ -77,83 +26,6 @@
       ],
       "requires_packages": [
         "pkg:deb/debian/zlib1g@1:1.2.13.dfsg-1+deb12u1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2025-47917"
-      ],
-      "purl": "pkg:deb/debian/libmbedcrypto7@2.28.3-1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libmbedcrypto7/copyright, /var/lib/dpkg/info/libmbedcrypto7:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libmbedcrypto7/copyright, /var/lib/dpkg/info/libmbedcrypto7:arm64.md5sums"
-      ],
-      "reason": "The affected mbedtls_x509_string_to_names function is in the absent X.509 library, not this installed crypto-only component.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/280#issuecomment-6516787539",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2025-47917",
-        "https://github.com/Mbed-TLS/mbedtls-docs/blob/main/security-advisories/mbedtls-security-advisory-2025-06-7.md"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/libmbedcrypto7@2.28.3-1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-34873"
-      ],
-      "purl": "pkg:deb/debian/libmbedcrypto7@2.28.3-1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libmbedcrypto7/copyright, /var/lib/dpkg/info/libmbedcrypto7:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libmbedcrypto7/copyright, /var/lib/dpkg/info/libmbedcrypto7:arm64.md5sums"
-      ],
-      "reason": "Upstream affects Mbed TLS 3.5.0 and later; this exact 2.28.3 component is outside that range.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/280#issuecomment-6516787539",
-      "vendor_evidence": [
-        "https://mbed-tls.readthedocs.io/en/latest/security-advisories/mbedtls-security-advisory-2026-03-client-impersonation-while-resuming-tls13-session/"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/libmbedcrypto7@2.28.3-1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-34875"
-      ],
-      "purl": "pkg:deb/debian/libmbedcrypto7@2.28.3-1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libmbedcrypto7/copyright, /var/lib/dpkg/info/libmbedcrypto7:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libmbedcrypto7/copyright, /var/lib/dpkg/info/libmbedcrypto7:arm64.md5sums"
-      ],
-      "reason": "Upstream affects Mbed TLS 3.5.0 and later; this exact 2.28.3 component is outside that range.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/280#issuecomment-6516787539",
-      "vendor_evidence": [
-        "https://mbed-tls.readthedocs.io/en/latest/security-advisories/mbedtls-security-advisory-2026-03-ffdh-buffer-overflow/"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/libmbedcrypto7@2.28.3-1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-115490",
-        "CVE-2026-116375"
-      ],
-      "purl": "pkg:deb/debian/libmbedcrypto7@2.28.3-1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libmbedcrypto7/copyright, /var/lib/dpkg/info/libmbedcrypto7:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libmbedcrypto7/copyright, /var/lib/dpkg/info/libmbedcrypto7:arm64.md5sums"
-      ],
-      "reason": "Upstream affects Mbed TLS 3.0.0 or later, while this exact 2.28.3 crypto-only binary contains neither affected TLS handshake implementation.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/392#issuecomment-7480309372",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-115490",
-        "https://security-tracker.debian.org/tracker/CVE-2026-116375",
-        "https://mbed-tls.readthedocs.io/en/latest/security-advisories/mbedtls-security-advisory-2026-11-tls-version-confusion/",
-        "https://mbed-tls.readthedocs.io/en/latest/security-advisories/mbedtls-security-advisory-2026-11-tls-1-3-hrr-can-bypass-sni/"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/libmbedcrypto7@2.28.3-1"
       ]
     },
     {
@@ -194,82 +66,6 @@
     },
     {
       "ids": [
-        "CVE-2026-90037"
-      ],
-      "purl": "pkg:deb/debian/linux-libc-dev@6.1.190-1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/linux-libc-dev/copyright, /var/lib/dpkg/info/linux-libc-dev:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/linux-libc-dev/copyright, /var/lib/dpkg/info/linux-libc-dev:arm64.md5sums"
-      ],
-      "reason": "Affected NFSD kernel runtime code is absent from the exact userspace header package (977 headers, zero ELF objects); this container uses its host kernel.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/280#issuecomment-6516787539",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-90037"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/linux-libc-dev@6.1.190-1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-98805"
-      ],
-      "purl": "pkg:deb/debian/linux-libc-dev@6.1.190-1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/linux-libc-dev/copyright, /var/lib/dpkg/info/linux-libc-dev:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/linux-libc-dev/copyright, /var/lib/dpkg/info/linux-libc-dev:arm64.md5sums"
-      ],
-      "reason": "Affected TIPC kernel encryption code is absent from the exact userspace header package (977 headers, zero ELF objects); this container uses its host kernel.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/280#issuecomment-6516787539",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-98805"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/linux-libc-dev@6.1.190-1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-99083"
-      ],
-      "purl": "pkg:deb/debian/linux-libc-dev@6.1.190-1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/linux-libc-dev/copyright, /var/lib/dpkg/info/linux-libc-dev:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/linux-libc-dev/copyright, /var/lib/dpkg/info/linux-libc-dev:arm64.md5sums"
-      ],
-      "reason": "Affected ksmbd kernel runtime code is absent from the exact userspace header package (977 headers, zero ELF objects); this container uses its host kernel.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/280#issuecomment-6516787539",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-99083"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/linux-libc-dev@6.1.190-1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-139281",
-        "CVE-2026-143060",
-        "CVE-2026-143150"
-      ],
-      "purl": "pkg:deb/debian/linux-libc-dev@6.1.192-3",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/linux-libc-dev/copyright, /var/lib/dpkg/info/linux-libc-dev:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/linux-libc-dev/copyright, /var/lib/dpkg/info/linux-libc-dev:arm64.md5sums"
-      ],
-      "reason": "The affected netfilter, ksmbd and TCP implementations are kernel runtime code absent from this exact userspace-header package (934 amd64 or 906 arm64 headers and zero ELF objects); this container uses its host kernel.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/392#issuecomment-7480309372",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-139281",
-        "https://security-tracker.debian.org/tracker/CVE-2026-143060",
-        "https://security-tracker.debian.org/tracker/CVE-2026-143150"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/linux-libc-dev@6.1.192-3"
-      ]
-    },
-    {
-      "ids": [
         "CVE-2026-143060",
         "CVE-2026-143150"
       ],
@@ -286,132 +82,6 @@
       ],
       "requires_packages": [
         "pkg:deb/debian/linux-libc-dev@6.1.194-1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-135736"
-      ],
-      "purl": "pkg:deb/debian/libavcodec59@7:5.1.9-0+deb12u1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavcodec59/copyright, /var/lib/dpkg/info/libavcodec59:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavcodec59/copyright, /var/lib/dpkg/info/libavcodec59:arm64.md5sums"
-      ],
-      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/libavcodec59@7:5.1.9-0+deb12u1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-135736"
-      ],
-      "purl": "pkg:deb/debian/libavdevice59@7:5.1.9-0+deb12u1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavdevice59/copyright, /var/lib/dpkg/info/libavdevice59:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavdevice59/copyright, /var/lib/dpkg/info/libavdevice59:arm64.md5sums"
-      ],
-      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/libavdevice59@7:5.1.9-0+deb12u1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-135736"
-      ],
-      "purl": "pkg:deb/debian/libavformat59@7:5.1.9-0+deb12u1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavformat59/copyright, /var/lib/dpkg/info/libavformat59:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavformat59/copyright, /var/lib/dpkg/info/libavformat59:arm64.md5sums"
-      ],
-      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/libavformat59@7:5.1.9-0+deb12u1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-135736"
-      ],
-      "purl": "pkg:deb/debian/libavutil57@7:5.1.9-0+deb12u1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavutil57/copyright, /var/lib/dpkg/info/libavutil57:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavutil57/copyright, /var/lib/dpkg/info/libavutil57:arm64.md5sums"
-      ],
-      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/libavutil57@7:5.1.9-0+deb12u1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-135736"
-      ],
-      "purl": "pkg:deb/debian/libpostproc56@7:5.1.9-0+deb12u1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libpostproc56/copyright, /var/lib/dpkg/info/libpostproc56:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libpostproc56/copyright, /var/lib/dpkg/info/libpostproc56:arm64.md5sums"
-      ],
-      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/libpostproc56@7:5.1.9-0+deb12u1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-135736"
-      ],
-      "purl": "pkg:deb/debian/libswresample4@7:5.1.9-0+deb12u1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libswresample4/copyright, /var/lib/dpkg/info/libswresample4:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libswresample4/copyright, /var/lib/dpkg/info/libswresample4:arm64.md5sums"
-      ],
-      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/libswresample4@7:5.1.9-0+deb12u1"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-135736"
-      ],
-      "purl": "pkg:deb/debian/libswscale6@7:5.1.9-0+deb12u1",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libswscale6/copyright, /var/lib/dpkg/info/libswscale6:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libswscale6/copyright, /var/lib/dpkg/info/libswscale6:arm64.md5sums"
-      ],
-      "reason": "The affected deband and sendcmd filter implementation is in libavfilter8, not in this exact src:ffmpeg component.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
-      ],
-      "requires_packages": [
-        "pkg:deb/debian/libswscale6@7:5.1.9-0+deb12u1"
       ]
     }
   ],
@@ -450,22 +120,6 @@
     },
     {
       "ids": [
-        "CVE-2023-6879"
-      ],
-      "purl": "pkg:deb/debian/libaom3@3.6.0-1+deb12u3",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libaom3/copyright, /var/lib/dpkg/info/libaom3:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libaom3/copyright, /var/lib/dpkg/info/libaom3:arm64.md5sums"
-      ],
-      "reason": "Debian marks this minor/no-DSA. The FFmpeg-linked encoder defect requires a resolution increase during multithreaded AV1 encoding in this developer-workspace image. Any customer-facing media path, changed role, or supported fix invalidates this disposition.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/280#issuecomment-6516787539",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2023-6879"
-      ],
-      "distribution": "debian/12"
-    },
-    {
-      "ids": [
         "CVE-2025-7458"
       ],
       "purl": "pkg:deb/debian/libsqlite3-0@3.40.1-2+deb12u2",
@@ -478,22 +132,6 @@
       "vendor_evidence": [
         "https://security-tracker.debian.org/tracker/CVE-2025-7458",
         "https://sqlite.org/cves.html#cve_2025_7458"
-      ],
-      "distribution": "debian/12"
-    },
-    {
-      "ids": [
-        "CVE-2026-58016"
-      ],
-      "purl": "pkg:deb/debian/libglib2.0-0@2.74.6-2+deb12u9",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libglib2.0-0/copyright, /var/lib/dpkg/info/libglib2.0-0:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libglib2.0-0/copyright, /var/lib/dpkg/info/libglib2.0-0:arm64.md5sums"
-      ],
-      "reason": "Debian marks this minor/postponed. Malformed D-Bus introspection XML can cause an OOB-read denial of service in g_dbus_node_info_new_for_xml; no reviewed repository path invokes that API. A demonstrated path invalidates this disposition.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/280#issuecomment-6516787539",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-58016"
       ],
       "distribution": "debian/12"
     },
@@ -512,37 +150,6 @@
         "https://www.openssh.org/releasenotes.html#10.4p1"
       ],
       "distribution": "debian/12"
-    },
-    {
-      "ids": [
-        "CVE-2026-135736"
-      ],
-      "purl": "pkg:deb/debian/libavfilter8@7:5.1.9-0+deb12u1",
-      "distribution": "debian/12",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavfilter8/copyright, /var/lib/dpkg/info/libavfilter8:amd64.md5sums",
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/libavfilter8/copyright, /var/lib/dpkg/info/libavfilter8:arm64.md5sums"
-      ],
-      "reason": "Debian has no Bookworm fix. The deband coupling defect needs a deband filter plus sendcmd or zmq in an ffmpeg filtergraph; reviewed repository ffmpeg calls use fixed arguments with no filtergraph, and workspace execution adds no authority. A supported fix, an untrusted filtergraph path or a customer-facing media role invalidates this disposition.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
-      ]
-    },
-    {
-      "ids": [
-        "CVE-2026-135736"
-      ],
-      "purl": "pkg:deb/debian/ffmpeg@7:5.1.9-0+deb12u1",
-      "distribution": "debian/12",
-      "sources": [
-        "acquired package info from DPKG DB: /var/lib/dpkg/status, /usr/share/doc/ffmpeg/copyright, /var/lib/dpkg/info/ffmpeg.md5sums, /var/lib/dpkg/info/ffmpeg.list"
-      ],
-      "reason": "The CLI loads the affected libavfilter8 code. Reviewed repository ffmpeg calls use fixed arguments without deband, sendcmd or zmq filters, and workspace execution adds no authority. A supported fix, an untrusted filtergraph path or a customer-facing media role invalidates this disposition.",
-      "evidence": "https://github.com/durable-workflow/sample-app/issues/375#issuecomment-7318623926",
-      "vendor_evidence": [
-        "https://security-tracker.debian.org/tracker/CVE-2026-135736"
-      ]
     }
   ],
   "upstream_blocked_high": [
