@@ -56,7 +56,7 @@ func runWorker(ctx context.Context, cfg config) error {
 	if err := register(&registry); err != nil {
 		return err
 	}
-	err := worker.New(&registry, worker.RegistrationConfig{
+	err := worker.New(&registry, worker.Config{
 		Endpoint:  cfg.serverURL,
 		Token:     cfg.token,
 		Namespace: cfg.namespace,
