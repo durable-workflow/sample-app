@@ -6,7 +6,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
-        "durable-workflow/sdk": "^3.52.0",
+        "durable-workflow/sdk": "^3.52.1",
         "laravel/framework": "^13.46.0"
     },
     "autoload": {
