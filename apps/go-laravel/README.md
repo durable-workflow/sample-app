@@ -2,7 +2,7 @@
 
 The order-approval scenario on [Laravel for Go](https://laravel.com/go), with
 the Durable Workflow Go SDK through its Laravel integration,
-`go.durable-workflow.com/sdk/integrations/laravel` v0.10.0. The app follows the
+`go.durable-workflow.com/sdk/integrations/laravel` v0.11.0. The app follows the
 `laravel new` layout without the Inertia frontend: a server-rendered view, JSON
 routes, an `Order` model in SQLite, and the workflow in `durable/`.
 
