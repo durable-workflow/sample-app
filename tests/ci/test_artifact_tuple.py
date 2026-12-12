@@ -39,7 +39,7 @@ class ArtifactTupleTests(unittest.TestCase):
     def test_the_stable_tuple_drives_every_resolved_artifact(self):
         self.assertEqual("durable-workflow.sample-app.polyglot-qualified-artifact-tuple", self.tuple["schema"])
         self.assertEqual(1, self.tuple["schemaVersion"])
-        self.assertEqual(["cli", "sdk-php", "sdk-python", "sdk-rust", "server", "waterline", "workflow"],
+        self.assertEqual(["cli", "sdk-go", "sdk-php", "sdk-python", "sdk-rust", "server", "waterline", "workflow"],
                          list(self.tuple["artifacts"]))
         for version in self.tuple["artifacts"].values():
             self.assertRegex(version, r"^\d+\.\d+\.\d+$")
@@ -53,6 +53,7 @@ class ArtifactTupleTests(unittest.TestCase):
         self.assertEqual(artifacts["server"], resolved["DURABLE_SERVER_VERSION"])
         self.assertEqual(artifacts["waterline"], resolved["DURABLE_WORKFLOW_WATERLINE_VERSION"])
         self.assertEqual(artifacts["cli"], resolved["DURABLE_WORKFLOW_CLI_VERSION"])
+        self.assertEqual(artifacts["sdk-go"], resolved["DURABLE_WORKFLOW_GO_SDK_VERSION"])
         self.assertEqual(artifacts["sdk-php"], resolved["DURABLE_WORKFLOW_PHP_SDK_VERSION"])
         self.assertEqual(artifacts["sdk-python"], resolved["DURABLE_WORKFLOW_PYTHON_SDK_VERSION"])
         self.assertEqual(artifacts["sdk-rust"], resolved["DURABLE_WORKFLOW_RUST_SDK_VERSION"])
@@ -60,10 +61,12 @@ class ArtifactTupleTests(unittest.TestCase):
         self.assertEqual("durable-workflow/sdk:" + artifacts["sdk-php"], resolved["DURABLE_WORKFLOW_PHP_SDK_PIN"])
 
     def test_stable_overrides_resolve_and_prereleases_refuse(self):
-        resolved = resolve({"SAMPLE_APP_RUST_SDK_VERSION": "5.5.1",
+        resolved = resolve({"SAMPLE_APP_GO_SDK_VERSION": "1.2.3",
+                            "SAMPLE_APP_RUST_SDK_VERSION": "5.5.1",
                             "SAMPLE_APP_PHP_SDK_PIN": "durable-workflow/sdk:3.45.1",
                             "SAMPLE_APP_PYTHON_SDK_VERSION": "2.39.0",
                             "SAMPLE_APP_SERVER_VERSION": "3.35.1"})
+        self.assertEqual("1.2.3", resolved["DURABLE_WORKFLOW_GO_SDK_VERSION"])
         self.assertEqual("5.5.1", resolved["DURABLE_WORKFLOW_RUST_SDK_VERSION"])
         self.assertEqual("3.45.1", resolved["DURABLE_WORKFLOW_PHP_SDK_VERSION"])
         self.assertEqual("2.39.0", resolved["DURABLE_WORKFLOW_PYTHON_SDK_VERSION"])
@@ -71,7 +74,8 @@ class ArtifactTupleTests(unittest.TestCase):
         refused = resolve({"SAMPLE_APP_RUST_SDK_VERSION": "5.5.1-rc.1"}, check=False)
         self.assertNotEqual(0, refused.returncode)
         self.assertIn("must be a stable 2.x, 3.x, 4.x or 5.x version", refused.stderr)
-        for environment in ({"SAMPLE_APP_RUST_SDK_VERSION": "6.0.0"}, {"SAMPLE_APP_PHP_SDK_VERSION": "4.0.0"},
+        for environment in ({"SAMPLE_APP_GO_SDK_VERSION": "0.35.0"}, {"SAMPLE_APP_GO_SDK_VERSION": "1.0.0-rc.2"},
+                            {"SAMPLE_APP_GO_SDK_VERSION": "2.0.0"}, {"SAMPLE_APP_RUST_SDK_VERSION": "6.0.0"}, {"SAMPLE_APP_PHP_SDK_VERSION": "4.0.0"},
                             {"SAMPLE_APP_PHP_SDK_VERSION": "3.0.0-rc.1"}, {"SAMPLE_APP_PYTHON_SDK_VERSION": "3.0.0"}):
             with self.subTest(environment=environment):
                 self.assertNotEqual(0, resolve(environment, check=False).returncode)
@@ -107,6 +111,13 @@ class ArtifactTupleTests(unittest.TestCase):
             refused = resolve(self.with_tuple(changed), check=False)
             self.assertNotEqual(0, refused.returncode)
             self.assertIn("artifact sdk-rust must be a stable", refused.stderr)
+
+    def test_the_tuple_must_name_the_go_sdk(self):
+        withheld = json.loads(json.dumps(self.tuple))
+        del withheld["artifacts"]["sdk-go"]
+        refused = resolve(self.with_tuple(withheld), check=False)
+        self.assertNotEqual(0, refused.returncode)
+        self.assertIn("artifact sdk-go must be a stable 1.x version", refused.stderr)
 
 
 if __name__ == "__main__":

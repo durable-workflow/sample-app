@@ -28,6 +28,7 @@ const stableV2 = ['2', '2.x'];
 const versionPolicy = {
   server: ['3', 'native 3.x'],
   cli: stableV2,
+  'sdk-go': ['1', '1.x'],
   'sdk-php': ['[23]', '2.x or 3.x'],
   'sdk-python': stableV2,
   'sdk-rust': ['[2345]', '2.x, 3.x, 4.x or 5.x'],
@@ -155,6 +156,8 @@ fi
 php_version="$(stable_version sdk-php DURABLE_WORKFLOW_PHP_SDK_VERSION "${php_version:-${tuple[sdk-php]}}")"
 php_pin="${php_pin:-durable-workflow/sdk:${php_version}}"
 
+go_version="$(stable_version sdk-go SAMPLE_APP_GO_SDK_VERSION \
+  "${SAMPLE_APP_GO_SDK_VERSION:-${tuple[sdk-go]}}")"
 python_version="$(stable_version sdk-python SAMPLE_APP_PYTHON_SDK_VERSION \
   "${SAMPLE_APP_PYTHON_SDK_VERSION:-${tuple[sdk-python]}}")"
 rust_version="$(stable_version sdk-rust SAMPLE_APP_RUST_SDK_VERSION \
@@ -182,6 +185,7 @@ emit DURABLE_SERVER_IMAGE "$server_image"
 emit DURABLE_SERVER_VERSION "$server_version"
 emit DURABLE_WORKFLOW_CLI_VERSION "$cli_version"
 emit DURABLE_WORKFLOW_CLI_PIN "$cli_pin"
+emit DURABLE_WORKFLOW_GO_SDK_VERSION "$go_version"
 emit DURABLE_WORKFLOW_PHP_SDK_VERSION "$php_version"
 emit DURABLE_WORKFLOW_PHP_SDK_PIN "$php_pin"
 emit DURABLE_WORKFLOW_PYTHON_SDK_VERSION "$python_version"
