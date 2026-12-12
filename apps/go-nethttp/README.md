@@ -2,7 +2,7 @@
 
 The order-approval scenario on Go's standard library: `net/http` routing and
 `html/template`. Its one dependency is the Durable Workflow Go SDK,
-`go.durable-workflow.com/sdk` v0.34.0. It needs Go 1.26 or newer.
+`go.durable-workflow.com/sdk` v0.35.0. It needs Go 1.26 or newer.
 
 ## Run it
 
