@@ -4,7 +4,7 @@
   "source": "polyglot/qualified-artifact-tuple.json",
   "serverImage": "durableworkflow/server:3.53.0@sha256:99ade010fea78b0d7110270597c0546fd6b257d8e315f0aa684114c27c1925c8",
   "artifacts": {
-    "cli": "2.16.1",
+    "cli": "2.17.0",
     "sdk-php": "3.52.1",
     "sdk-python": "2.44.1",
     "sdk-rust": "5.12.1",
