@@ -3,8 +3,8 @@ module app
 go 1.27
 
 require (
-	go.durable-workflow.com/sdk v0.35.0
-	go.durable-workflow.com/sdk/integrations/laravel v0.11.0
+	go.durable-workflow.com/sdk v1.0.0
+	go.durable-workflow.com/sdk/integrations/laravel v0.13.0
 	go.laravel.com v0.3.0
 )
 
