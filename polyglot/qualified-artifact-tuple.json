@@ -7,7 +7,7 @@
     "cli": "2.20.0",
     "sdk-go": "1.2.0",
     "sdk-php": "3.55.0",
-    "sdk-python": "2.47.0",
+    "sdk-python": "2.47.1",
     "sdk-rust": "5.14.0",
     "server": "3.56.0",
     "waterline": "2.25.8",
