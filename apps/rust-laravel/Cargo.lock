@@ -848,9 +848,9 @@ checksum = "1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b"
 
 [[package]]
 name = "durable-workflow"
-version = "5.14.0"
+version = "5.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "250a0ac599b876f52c691c0151f5214842bc0b8d45cf177afa0760934a14d0e2"
+checksum = "6d0709025afdda235e467965faa6b52f14aa120906e83c2fc52ff1c6cc1cec13"
 dependencies = [
  "apache-avro",
  "base64 0.22.1",
