@@ -2,13 +2,13 @@
 
 An [axum](https://github.com/tokio-rs/axum) 0.8 app on Tokio that runs the
 shared order-approval scenario with the Durable Workflow Rust SDK,
-[`durable-workflow`](https://crates.io/crates/durable-workflow) 5.16.0.
+[`durable-workflow`](https://crates.io/crates/durable-workflow) 6.0.0.
 One binary serves the page and the JSON endpoints and runs the worker in the
 same process. Orders live in their workflows, so there is no database.
 
 ## Run it
 
-You need Rust 1.86 or later and Docker. From the repository root:
+You need Rust 1.89 or later and Docker. From the repository root:
 
 ```bash
 scripts/dev rust-axum       # Server + Waterline, then the app on http://localhost:8005
