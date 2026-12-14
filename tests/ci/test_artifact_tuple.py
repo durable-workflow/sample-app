@@ -73,9 +73,9 @@ class ArtifactTupleTests(unittest.TestCase):
         self.assertEqual("3.35.1", resolved["DURABLE_SERVER_VERSION"])
         refused = resolve({"SAMPLE_APP_RUST_SDK_VERSION": "5.5.1-rc.1"}, check=False)
         self.assertNotEqual(0, refused.returncode)
-        self.assertIn("must be a stable 2.x, 3.x, 4.x or 5.x version", refused.stderr)
+        self.assertIn("must be a stable 2.x, 3.x, 4.x, 5.x or 6.x version", refused.stderr)
         for environment in ({"SAMPLE_APP_GO_SDK_VERSION": "0.35.0"}, {"SAMPLE_APP_GO_SDK_VERSION": "1.0.0-rc.2"},
-                            {"SAMPLE_APP_GO_SDK_VERSION": "2.0.0"}, {"SAMPLE_APP_RUST_SDK_VERSION": "6.0.0"}, {"SAMPLE_APP_PHP_SDK_VERSION": "4.0.0"},
+                            {"SAMPLE_APP_GO_SDK_VERSION": "2.0.0"}, {"SAMPLE_APP_RUST_SDK_VERSION": "7.0.0"}, {"SAMPLE_APP_PHP_SDK_VERSION": "4.0.0"},
                             {"SAMPLE_APP_PHP_SDK_VERSION": "3.0.0-rc.1"}, {"SAMPLE_APP_PYTHON_SDK_VERSION": "3.0.0"}):
             with self.subTest(environment=environment):
                 self.assertNotEqual(0, resolve(environment, check=False).returncode)
@@ -106,7 +106,7 @@ class ArtifactTupleTests(unittest.TestCase):
         resolved = resolve(self.with_tuple(changed))
         self.assertEqual("5.5.1", resolved["DURABLE_WORKFLOW_RUST_SDK_VERSION"])
         self.assertEqual(changed["serverImage"], resolved["DURABLE_SERVER_IMAGE"])
-        for invalid in ("6.0.0", "5.5.1\n"):
+        for invalid in ("7.0.0", "5.5.1\n"):
             changed["artifacts"]["sdk-rust"] = invalid
             refused = resolve(self.with_tuple(changed), check=False)
             self.assertNotEqual(0, refused.returncode)

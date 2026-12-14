@@ -30,10 +30,10 @@ jobs:
           clients: pip,python,cargo
 
       # The app's minimum supported Rust version.
-      - name: Install Rust 1.86
+      - name: Install Rust 1.89
         run: |
-          rustup toolchain install 1.86.0 --profile minimal
-          rustup default 1.86.0
+          rustup toolchain install 1.89.0 --profile minimal
+          rustup default 1.89.0
       # Pull requests from forks build without the cache.
       - name: Cache Cargo downloads and the build
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -44,8 +44,8 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             apps/rust-axum/target
-          key: app-rust-axum-${{ github.event_name }}-${{ runner.os }}-rust-1.86.0-${{ hashFiles('apps/rust-axum/Cargo.lock') }}
-          restore-keys: app-rust-axum-${{ github.event_name }}-${{ runner.os }}-rust-1.86.0-
+          key: app-rust-axum-${{ github.event_name }}-${{ runner.os }}-rust-1.89.0-${{ hashFiles('apps/rust-axum/Cargo.lock') }}
+          restore-keys: app-rust-axum-${{ github.event_name }}-${{ runner.os }}-rust-1.89.0-
 
       - name: Build the app
         working-directory: apps/rust-axum

@@ -31,7 +31,7 @@ const versionPolicy = {
   'sdk-go': ['1', '1.x'],
   'sdk-php': ['[23]', '2.x or 3.x'],
   'sdk-python': stableV2,
-  'sdk-rust': ['[2345]', '2.x, 3.x, 4.x or 5.x'],
+  'sdk-rust': ['[23456]', '2.x, 3.x, 4.x, 5.x or 6.x'],
   workflow: stableV2,
   waterline: stableV2,
 };
