@@ -98,6 +98,20 @@ class ArtifactTupleTests(unittest.TestCase):
             with self.subTest(tuple=mutated):
                 self.assertNotEqual(0, resolve(self.with_tuple(mutated), check=False).returncode)
 
+    def test_ci_pulls_the_same_server_tag_and_digest_from_ghcr(self):
+        resolved = resolve({"SAMPLE_APP_SERVER_REPOSITORY": "ghcr.io/durable-workflow/server"})
+        self.assertEqual("ghcr.io/durable-workflow/server" + self.tuple["serverImage"][len("durableworkflow/server"):],
+                         resolved["DURABLE_SERVER_IMAGE"])
+        self.assertEqual(self.tuple["artifacts"]["server"], resolved["DURABLE_SERVER_VERSION"])
+        versioned = resolve({"SAMPLE_APP_SERVER_REPOSITORY": "ghcr.io/durable-workflow/server",
+                             "SAMPLE_APP_SERVER_VERSION": "3.0.9"})
+        self.assertEqual("ghcr.io/durable-workflow/server:3.0.9", versioned["DURABLE_SERVER_IMAGE"])
+        for repository in ("ghcr.io/durable-workflow/waterline", "ghcr.io/durable-workflow/server:3.0.9", "server"):
+            with self.subTest(repository=repository):
+                refused = resolve({"SAMPLE_APP_SERVER_REPOSITORY": repository}, check=False)
+                self.assertNotEqual(0, refused.returncode)
+                self.assertIn("SAMPLE_APP_SERVER_REPOSITORY must name a server image repository", refused.stderr)
+
     def test_a_changed_tuple_file_is_what_resolves(self):
         changed = json.loads(json.dumps(self.tuple))
         changed["artifacts"]["sdk-rust"] = "5.5.1"
