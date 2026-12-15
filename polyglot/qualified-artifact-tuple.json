@@ -4,7 +4,7 @@
   "source": "polyglot/qualified-artifact-tuple.json",
   "serverImage": "durableworkflow/server:3.58.0@sha256:fed9099ad2d2afb8c91ba89d6915397df998f946259d12d254dcc7e2c92ee39f",
   "artifacts": {
-    "cli": "2.21.0",
+    "cli": "2.22.0",
     "sdk-go": "1.6.0",
     "sdk-php": "3.57.0",
     "sdk-python": "2.49.0",
