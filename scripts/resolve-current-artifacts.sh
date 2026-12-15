@@ -133,6 +133,16 @@ else
   # The tuple pins the qualified multi-architecture image index by digest.
   default_server_image="${tuple[server-image]}"
 fi
+# CI sets SAMPLE_APP_SERVER_REPOSITORY=ghcr.io/durable-workflow/server so it
+# pulls the same tag and digest from GHCR; readers keep the Docker Hub default.
+if [[ -n "${SAMPLE_APP_SERVER_REPOSITORY:-}" ]]; then
+  if [[ ! "$SAMPLE_APP_SERVER_REPOSITORY" =~ ^[a-z0-9][a-z0-9./-]*/server$ ]]; then
+    printf 'resolve-current-artifacts: SAMPLE_APP_SERVER_REPOSITORY must name a server image repository; received %s\n' \
+      "$SAMPLE_APP_SERVER_REPOSITORY" >&2
+    exit 1
+  fi
+  default_server_image="${SAMPLE_APP_SERVER_REPOSITORY}${default_server_image#"${default_server_image%%:*}"}"
+fi
 server_image="${SAMPLE_APP_SERVER_IMAGE:-$default_server_image}"
 if [[ -z "${SAMPLE_APP_SERVER_VERSION:-}" ]]; then
   detected_server_version="$(version_from_pin "$server_image")"

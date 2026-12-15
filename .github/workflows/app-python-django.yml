@@ -30,6 +30,9 @@ jobs:
           clients: pip,python
 
       - name: Run the order scenario
+        env:
+          # Same tag and digest as the tuple's Docker Hub image.
+          SAMPLE_APP_SERVER_REPOSITORY: ghcr.io/durable-workflow/server
         run: scripts/dev test python-django
 
       - name: Remove the Server
