@@ -16,12 +16,11 @@ RUN /bin/sh /usr/local/share/sample-app/require-fixed-bookworm-apt.sh \
     && /out/verify-system-brotli \
     && cp /usr/src/brotli-inputs/version /usr/src/brotli-inputs/install-vendor.sh /usr/src/brotli-inputs/verify-runtime.php /out/
 
-FROM docker:29.9.2-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05d0f3d4e57cbdb14809346814bbfdb AS docker-cli
-
-FROM golang:1.27.3-bookworm@sha256:d9b6a1beb9474adc2a1ce842573639b44b2a0dd49b6669f51d3821baf9ec37c9 AS go-tools
+FROM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS go-tools
 
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 COPY docker/go-tools/compose-go-net.patch /tmp/compose-go-net.patch
+COPY docker/go-tools/docker-cli-go-net.patch /tmp/docker-cli-go-net.patch
 RUN set -eux; \
     curl --fail --location --proto '=https' \
         https://codeload.github.com/tianon/gosu/tar.gz/29b939aa5bd4dc588af765b8248f6e39150d2565 -o /tmp/gosu.tar.gz; \
@@ -47,7 +46,24 @@ RUN set -eux; \
         -buildvcs=false -o /out/docker-compose ./cmd; \
     go mod verify; \
     go version -m /out/docker-compose; \
-    /out/docker-compose version
+    /out/docker-compose version; \
+    curl --fail --location --proto '=https' \
+        https://codeload.github.com/docker/cli/tar.gz/5457199aa57c45e990c59c89cab5f02b817238d7 -o /tmp/docker-cli.tar.gz; \
+    echo '36d502ba53623c50c51fe44f916aeff4c4051b1132aabde2e8982895d0361651  /tmp/docker-cli.tar.gz' | sha256sum --check -; \
+    mkdir -p /usr/src/docker-cli; \
+    tar --extract --gzip --file=/tmp/docker-cli.tar.gz --strip-components=1 --directory=/usr/src/docker-cli; \
+    cd /usr/src/docker-cli; \
+    cp vendor.mod go.mod; \
+    cp vendor.sum go.sum; \
+    rm -rf vendor; \
+    git apply --unidiff-zero --check /tmp/docker-cli-go-net.patch; \
+    git apply --unidiff-zero /tmp/docker-cli-go-net.patch; \
+    go build -mod=readonly -trimpath \
+        -ldflags='-s -w -X github.com/docker/cli/cli/version.Version=29.9.3 -X github.com/docker/cli/cli/version.GitCommit=5457199' \
+        -buildvcs=false -o /out/docker ./cmd/docker; \
+    go mod verify; \
+    go version -m /out/docker; \
+    /out/docker --version
 
 FROM rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400 AS rust
 
@@ -93,7 +109,7 @@ WORKDIR /workspaces
 
 COPY --from=node /usr/local/ /usr/local/
 COPY --from=composer /usr/bin/composer /usr/local/bin/composer
-COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=go-tools /out/docker /usr/local/bin/docker
 COPY --from=go-tools /out/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY --from=go-tools /out/gosu /usr/local/bin/gosu
 COPY --from=go-tools /usr/local/go /usr/local/go
