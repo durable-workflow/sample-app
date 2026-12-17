@@ -515,16 +515,16 @@
         },
         {
             "name": "durable-workflow/sdk",
-            "version": "3.58.1",
+            "version": "3.59.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/durable-workflow/sdk-php.git",
-                "reference": "75e06e9b5128d7776d4790de8fe5949c4eefa32c"
+                "reference": "788bc6b03e805aaea604dbcb0b6661a2173e3285"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/durable-workflow/sdk-php/zipball/75e06e9b5128d7776d4790de8fe5949c4eefa32c",
-                "reference": "75e06e9b5128d7776d4790de8fe5949c4eefa32c",
+                "url": "https://api.github.com/repos/durable-workflow/sdk-php/zipball/788bc6b03e805aaea604dbcb0b6661a2173e3285",
+                "reference": "788bc6b03e805aaea604dbcb0b6661a2173e3285",
                 "shasum": ""
             },
             "require": {
@@ -577,7 +577,7 @@
                         "laravel": "^12.77.0|^13.46.0",
                         "symfony": "^6.4|^7.0|^8.0"
                     },
-                    "product-train": "3.58.1",
+                    "product-train": "3.59.0",
                     "payload-codecs": [
                         "avro"
                     ],
@@ -647,8 +647,8 @@
                 "issues": "https://github.com/durable-workflow/sdk-php/issues",
                 "source": "https://github.com/durable-workflow/sdk-php"
             },
-            "time": "2026-12-16T13:18:06+00:00",
-            "published-time": "2026-12-16T13:18:44+00:00"
+            "time": "2026-12-16T23:48:36+00:00",
+            "published-time": "2026-12-17T00:03:59+00:00"
         },
         {
             "name": "egulias/email-validator",
