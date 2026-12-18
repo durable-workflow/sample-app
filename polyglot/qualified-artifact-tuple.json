@@ -2,14 +2,14 @@
   "schema": "durable-workflow.sample-app.polyglot-qualified-artifact-tuple",
   "schemaVersion": 1,
   "source": "polyglot/qualified-artifact-tuple.json",
-  "serverImage": "durableworkflow/server:3.63.2@sha256:c2d9183b46ad5224a66896cd24eb97b58f53122f74153cb9286fb603c58d059d",
+  "serverImage": "durableworkflow/server:3.64.0@sha256:2be33997b24bab2f9d7d6fd1503ac1897738bc288cd6a743cf3d806b6331a859",
   "artifacts": {
     "cli": "2.23.0",
     "sdk-go": "1.14.1",
     "sdk-php": "3.60.0",
     "sdk-python": "2.51.0",
     "sdk-rust": "6.4.0",
-    "server": "3.63.2",
+    "server": "3.64.0",
     "waterline": "2.25.9",
     "workflow": "2.51.1"
   }
