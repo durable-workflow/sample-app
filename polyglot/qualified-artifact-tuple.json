@@ -6,7 +6,7 @@
   "artifacts": {
     "cli": "2.23.0",
     "sdk-go": "1.17.0",
-    "sdk-php": "3.61.1",
+    "sdk-php": "3.62.0",
     "sdk-python": "2.54.0",
     "sdk-rust": "6.5.3",
     "server": "3.67.0",
