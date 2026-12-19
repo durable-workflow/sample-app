@@ -1,2 +1,2 @@
 Django==5.2.20
-durable-workflow==2.54.1
+durable-workflow==2.54.2
