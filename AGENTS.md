@@ -23,7 +23,7 @@ the shared scenario in [`apps/README.md`](apps/README.md).
   pins the Server, Waterline and CLI. When it changes, update the Server and
   Waterline images in `.devcontainer/compose.yaml` too; `ci.yml` checks they
   match.
-- In reader-facing text, list languages as Go, PHP, Python, Rust.
+- In reader-facing text, list languages as Go, PHP, Python, Rust, TypeScript.
 - The Codespace image (`.devcontainer/docker/Dockerfile`) already has every
   toolchain. Do not install operating-system packages, run `rustup` or rebuild
   toolchains during Codespace setup or recovery.
