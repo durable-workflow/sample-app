@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Durable Workflow documentation
-    url: https://durable-workflow.com/docs/2.0/
+    url: https://durable-workflow.com/docs/introduction/
     about: Guides and references for the Server, the SDKs and Waterline.
   - name: Workflow engine bug
     url: https://github.com/durable-workflow/workflow/issues/new/choose

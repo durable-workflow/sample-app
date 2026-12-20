@@ -64,7 +64,7 @@ that release's [schema-upgrade procedure](https://github.com/durable-workflow/se
 
 ## More
 
-- [Durable Workflow documentation](https://durable-workflow.com/docs/2.0/)
+- [Durable Workflow documentation](https://durable-workflow.com/docs/introduction/)
 - The cross-SDK conformance experiments now live in
   [`durable-workflow/.github` `conformance/polyglot`](https://github.com/durable-workflow/.github/tree/main/conformance/polyglot).
 - The Laravel 12 / Durable Workflow 1.x sample remains on the
