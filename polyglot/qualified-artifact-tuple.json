@@ -7,8 +7,8 @@
     "cli": "2.23.0",
     "sdk-go": "1.19.0",
     "sdk-php": "3.63.0",
-    "sdk-python": "2.55.0",
-    "sdk-rust": "6.7.0",
+    "sdk-python": "2.56.0",
+    "sdk-rust": "6.8.0",
     "server": "3.71.0",
     "waterline": "2.25.11",
     "workflow": "2.52.0"
