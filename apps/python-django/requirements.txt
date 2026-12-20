@@ -23,9 +23,9 @@ django==5.2.20 \
     --hash=sha256:37a2895b4039ad388ffc8fb62603aba497b0c2fe884eb40ead3e8ad7a3ccad57 \
     --hash=sha256:3b06f7a4843dea6bc14e33daf2044a40dc6df8c2105765ea03a29c64b61be0e0
     # via -r requirements.in
-durable-workflow==2.55.0 \
-    --hash=sha256:025925ccbe56fc0aa277e8fc1a848f185faae7ac2cce6e8571660428fd7e79d6 \
-    --hash=sha256:7c9108f8646d2dc4988f3097e8080c63c828e1c942af069c881264d4cf6d2b54
+durable-workflow==2.56.0 \
+    --hash=sha256:52f6f86beae6e8c3235e76720b427e5610dd90a92b8ea64374d10a53aa019842 \
+    --hash=sha256:4f2f31e3067ef52080d157b77da0db8dcad9d44447adaea0b5f140ca70403317
     # via -r requirements.in
 exceptiongroup==1.3.2 ; python_full_version < '3.11' \
     --hash=sha256:41c6a70dfec22050d3d8b43386b059a4dc0bca3f3d40a40971cb206fff1785af \
