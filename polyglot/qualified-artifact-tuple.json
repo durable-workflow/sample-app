@@ -5,7 +5,7 @@
   "serverImage": "durableworkflow/server:3.70.1@sha256:e1d6ed124c982e038e32a179469e358a3a574de6a02327c7d241fef336671823",
   "artifacts": {
     "cli": "2.23.0",
-    "sdk-go": "1.18.0",
+    "sdk-go": "1.19.0",
     "sdk-php": "3.62.1",
     "sdk-python": "2.54.2",
     "sdk-rust": "6.6.0",
