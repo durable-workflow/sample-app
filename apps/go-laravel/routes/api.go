@@ -12,4 +12,5 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Post("/", orders.Store)
 	route.Get("/{order}", orders.Show)
 	route.Post("/{order}/approval", orders.Approve)
+	route.Post("/{order}/cancellation", orders.Cancel)
 }

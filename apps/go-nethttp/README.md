@@ -2,7 +2,7 @@
 
 The order-approval scenario on Go's standard library: `net/http` routing and
 `html/template`. Its one dependency is the Durable Workflow Go SDK,
-`go.durable-workflow.com/sdk` v1.21.3. It needs Go 1.26 or newer.
+`go.durable-workflow.com/sdk` v1.21.4. It needs Go 1.26 or newer.
 
 ## Run it
 
@@ -21,12 +21,14 @@ Ctrl+C or `SIGTERM` stops both.
 
 1. [`workflow.go`](workflow.go): the `orders.approval` workflow, its `approval`
    signal and `status` query, and the registry that the worker serves. The
-   approval window is a durable condition wait with a timeout.
+   approval window is a durable condition wait with a timeout, and a
+   saga releases the inventory of a declined or cancelled order.
 2. [`activities.go`](activities.go): reserve inventory, charge payment and
    release inventory.
 3. [`handlers.go`](handlers.go): `POST /orders` starts the workflow,
-   `POST /orders/{id}/approval` sends the signal, and `GET /orders/{id}` runs
-   the query, or reads the result once the workflow has closed.
+   `POST /orders/{id}/approval` sends the signal, `POST /orders/{id}/cancellation`
+   asks the workflow to cancel, and `GET /orders/{id}` runs the query, or reads
+   the result once the workflow has closed.
 4. [`main.go`](main.go): settings from the environment and the worker.
 
 The app stores nothing itself. Each order's workflow ID is `order-<order_id>`,

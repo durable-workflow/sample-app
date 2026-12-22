@@ -6,6 +6,7 @@ These simulate an inventory and a payment service by returning generated IDs.
 import uuid
 
 from durable_workflow import activity
+from durable_workflow.errors import ActivityFailure
 
 
 @activity.defn(name="orders.reserve_inventory")
@@ -15,6 +16,9 @@ def reserve_inventory(order: dict) -> str:
 
 @activity.defn(name="orders.charge_payment")
 def charge_payment(order: dict) -> str:
+    if order["item"] == "declined":
+        # Trying again won't help, so the activity fails at the first attempt.
+        raise ActivityFailure("PaymentDeclined", "the card was declined", non_retryable=True)
     return f"pay-{uuid.uuid4().hex[:12]}"
 
 

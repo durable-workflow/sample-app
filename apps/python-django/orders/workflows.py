@@ -5,6 +5,7 @@ go through activities, and waiting goes through the Server's durable timers.
 """
 
 from durable_workflow import workflow
+from durable_workflow.errors import ActivityFailed, WorkflowCancelled
 
 APP = "python-django"
 APPROVAL_THRESHOLD_CENTS = 10_000
@@ -32,8 +33,26 @@ class OrderApproval:
             "payment_id": None,
             "app": APP,
         }
+        # The saga records how to undo each step once the step is done.
+        saga = ctx.saga()
+        try:
+            return (yield from self.reserve_and_charge(ctx, order, saga))
+        except ActivityFailed as failure:
+            if failure.activity_type != "orders.charge_payment":
+                raise
+            yield from saga.compensate(failure)
+            self.view["stage"] = "payment_failed"
+            return self.view
+        except WorkflowCancelled as cancellation:
+            # Re-raised after the cleanup, so the run closes as cancelled.
+            yield from saga.compensate(cancellation)
+            self.view["stage"] = "cancelled"
+            raise
+
+    def reserve_and_charge(self, ctx, order: dict, saga):
         reservation_id = yield ctx.schedule_activity("orders.reserve_inventory", [order])
         self.view["reservation_id"] = reservation_id
+        saga.add_compensation("orders.release_inventory", [reservation_id])
 
         if order["amount_cents"] >= APPROVAL_THRESHOLD_CENTS:
             self.view["stage"] = "awaiting_approval"
@@ -50,6 +69,9 @@ class OrderApproval:
                 return self.view
 
         self.view["stage"] = "charging"
-        payment_id = yield ctx.schedule_activity("orders.charge_payment", [order])
+        # The shield lets a started charge finish: a cancellation request that
+        # arrives now is too late, and the order completes.
+        with ctx.cancellation_shield():
+            payment_id = yield ctx.schedule_activity("orders.charge_payment", [order])
         self.view.update(stage="completed", payment_id=payment_id)
         return self.view

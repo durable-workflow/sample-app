@@ -8,7 +8,7 @@ use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use durable_workflow::{Client, Error, Uuid, Value, json};
+use durable_workflow::{Client, CooperativeCancellationOptions, Error, Uuid, Value, json};
 use serde::Deserialize;
 
 use crate::config::Config;
@@ -26,6 +26,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/orders", post(place_order))
         .route("/orders/{order_id}", get(show_order))
         .route("/orders/{order_id}/approval", post(decide))
+        .route("/orders/{order_id}/cancellation", post(cancel))
         .with_state(state)
 }
 
@@ -74,13 +75,14 @@ async fn place_order(
 }
 
 /// The `status` query while the order runs, the workflow result once it closed.
+/// A cancelled run has no result, and the query still answers for it.
 async fn show_order(
     State(state): State<Arc<AppState>>,
     Path(order_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
     let workflow_id = workflow_id(&order_id);
     let workflow = state.client.describe_workflow(&workflow_id).await?;
-    if workflow.is_terminal() {
+    if workflow.is_terminal() && workflow.status.as_deref() != Some("cancelled") {
         return workflow.output.map(Json).ok_or_else(|| {
             AppError::Failed(format!("order {order_id} ended {:?}", workflow.status))
         });
@@ -114,6 +116,22 @@ async fn decide(
 
     let body = json!({ "order_id": order_id, "approved": decision.approved });
     Ok((StatusCode::ACCEPTED, Json(body)).into_response())
+}
+
+/// Asks the workflow to cancel. It receives the request where it waits, and
+/// releases the inventory before it ends.
+async fn cancel(
+    State(state): State<Arc<AppState>>,
+    Path(order_id): Path<String>,
+) -> Result<Response, AppError> {
+    state
+        .client
+        .request_workflow_cancellation(
+            &workflow_id(&order_id),
+            CooperativeCancellationOptions::new(),
+        )
+        .await?;
+    Ok((StatusCode::ACCEPTED, Json(json!({ "order_id": order_id }))).into_response())
 }
 
 fn workflow_id(order_id: &str) -> String {

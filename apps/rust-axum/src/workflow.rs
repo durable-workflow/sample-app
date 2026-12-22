@@ -3,7 +3,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use durable_workflow::{ActivityContext, Result, Uuid, Worker, WorkflowContext, WorkflowInstance};
+use durable_workflow::{
+    ActivityContext, ActivityError, Error, Result, Saga, Uuid, Worker, WorkflowContext,
+    WorkflowInstance, json,
+};
 use serde::{Deserialize, Serialize};
 
 pub const WORKFLOW_TYPE: &str = "orders.approval";
@@ -32,6 +35,8 @@ pub enum Stage {
     Completed,
     Rejected,
     Expired,
+    PaymentFailed,
+    Cancelled,
 }
 
 /// What the `status` query and the workflow result return.
@@ -71,10 +76,45 @@ async fn approve_order(
         view.app = APP.to_owned();
     })?;
 
+    // The saga records how to undo each step once the step is done.
+    let mut saga = ctx.saga();
+    let failure = match reserve_and_charge(&ctx, order, &view, &mut saga).await {
+        Ok(completed) => return Ok(completed),
+        Err(failure) => failure,
+    };
+
+    // Undo the finished steps. `compensate` returns the failure it was given,
+    // or its own when a step can't be undone.
+    let failure = saga.compensate(failure).await;
+    match &failure {
+        Error::ActivityFailed(charge)
+            if charge.activity_type.as_deref() == Some("orders.charge_payment") =>
+        {
+            return view.update(|view| {
+                view.stage = Stage::PaymentFailed;
+                view.clone()
+            });
+        }
+        // Returned below, so the run closes as cancelled.
+        Error::CooperativeCancellationRequested(_) => {
+            view.update(|view| view.stage = Stage::Cancelled)?
+        }
+        _ => {}
+    }
+    Err(failure)
+}
+
+async fn reserve_and_charge(
+    ctx: &WorkflowContext,
+    order: Order,
+    view: &WorkflowInstance<OrderView>,
+    saga: &mut Saga,
+) -> Result<OrderView> {
     let reservation_id: String = ctx
         .activity_typed("orders.reserve_inventory", order.clone())
         .await?;
     view.update(|view| view.reservation_id = Some(reservation_id.clone()))?;
+    saga.add_compensation("orders.release_inventory", json!([reservation_id]))?;
 
     if order.amount_cents >= APPROVAL_THRESHOLD_CENTS {
         view.update(|view| view.stage = Stage::AwaitingApproval)?;
@@ -106,7 +146,11 @@ async fn approve_order(
     }
 
     view.update(|view| view.stage = Stage::Charging)?;
+    // The shield lets a started charge finish: a cancellation request that
+    // arrives now is too late, and the order completes.
+    let shield = ctx.cancellation_shield()?;
     let payment_id: String = ctx.activity_typed("orders.charge_payment", order).await?;
+    drop(shield);
     view.update(|view| {
         view.payment_id = Some(payment_id);
         view.stage = Stage::Completed;
@@ -126,6 +170,14 @@ async fn reserve_inventory(_ctx: ActivityContext, order: Order) -> Result<String
 }
 
 async fn charge_payment(_ctx: ActivityContext, order: Order) -> Result<String> {
+    if order.item == "declined" {
+        // Trying again won't help, so the activity fails at the first attempt.
+        return Err(
+            ActivityError::new("PaymentDeclined", "the card was declined")
+                .non_retryable(true)
+                .into(),
+        );
+    }
     let payment_id = format!("pay-{}", Uuid::new_v4().simple());
     println!(
         "charged {} cents for order {}: {payment_id}",

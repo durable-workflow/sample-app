@@ -33,6 +33,18 @@ to approve it. Approved and small orders are charged and complete. A rejected
 order, or one nobody decides before the approval window closes, releases its
 inventory instead.
 
+Two orders stop halfway, and the workflow undoes the reservation before it ends:
+
+- **The payment is declined.** Order an item named `declined`: its charge fails
+  for good, the workflow releases the inventory, and the order ends as
+  `payment_failed`.
+- **The order is cancelled.** Cancel an order while it waits for approval: the
+  workflow receives the request, releases the inventory, and the run closes as
+  cancelled.
+
+Each app does this with its SDK's saga, which records how to undo a step once
+the step is done. See [Sagas](https://durable-workflow.com/docs/features/sagas).
+
 The window is a durable timer: stop the worker, restart it later, and the order
 still expires on time.
 
@@ -68,10 +80,19 @@ web server and the worker in the foreground until it receives `SIGTERM`.
      `{"approved": bool}`, for at most `approval_timeout_seconds`.
   3. Approved or small: `orders.charge_payment(order)` returns a payment ID
      string. Rejected or expired: `orders.release_inventory(reservation_id)`.
+- `orders.charge_payment` fails without a retry when `item` is `declined`. The
+  workflow then runs `orders.release_inventory(reservation_id)` and returns the
+  order view with the stage `payment_failed`.
+- After a cancellation request, the workflow runs
+  `orders.release_inventory(reservation_id)` and ends as cancelled. The worker
+  has cooperative cancellation enabled, which delivers the request to the
+  workflow.
 - Query `status` and the workflow result both return the order view:
   `{"order_id": string, "stage": string, "reservation_id": string|null, "payment_id": string|null, "app": string}`.
   `stage` is one of `reserving`, `awaiting_approval`, `charging`, `completed`,
-  `rejected` or `expired`. `app` is the app's directory name.
+  `rejected`, `expired`, `payment_failed` or `cancelled`. `app` is the app's
+  directory name. A cancelled run has no result, so its view comes from the
+  query.
 
 Activities simulate the side effects: they return generated IDs, and nothing
 leaves the app.
@@ -80,11 +101,12 @@ leaves the app.
 
 | Request | Response |
 | --- | --- |
-| `GET /` | An HTML page to place an order, see its stage and approve or reject it |
+| `GET /` | An HTML page to place an order, see its stage and approve, reject or cancel it |
 | `GET /healthz` | `200` |
 | `POST /orders` with `{"item": string, "quantity": int, "amount_cents": int}` | `202` with `{"order_id", "workflow_id", "run_id"}` |
-| `GET /orders/{order_id}` | `200` with the order view: the `status` query while the workflow runs, its result once it has closed; `404` for an unknown order |
+| `GET /orders/{order_id}` | `200` with the order view: the `status` query while the workflow runs or when it was cancelled, otherwise its result; `404` for an unknown order |
 | `POST /orders/{order_id}/approval` with `{"approved": bool}` | `202` with `{"order_id", "approved"}`; `404` for an unknown order; `409` once the order has closed |
+| `POST /orders/{order_id}/cancellation`, no body | `202` with `{"order_id"}` once the request is recorded, and again when it is repeated; `404` for an unknown order; `409` when the order has closed in another way |
 
 Invalid order input returns `422`, and so does an approval whose
 `approved` is missing or null. JSON requests and responses use

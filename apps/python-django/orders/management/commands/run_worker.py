@@ -24,6 +24,8 @@ class Command(BaseCommand):
                 task_queue=task_queue,
                 workflows=[OrderApproval],
                 activities=[reserve_inventory, charge_payment, release_inventory],
+                # Delivers a cancellation request to the workflow, so it can clean up.
+                capabilities=["cooperative_cancellation"],
             )
             # Stop polling and finish in-flight tasks before exiting.
             loop = asyncio.get_running_loop()

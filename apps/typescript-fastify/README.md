@@ -23,11 +23,12 @@ web server and the worker together. `npm run typecheck` checks the types.
 
 1. [`src/workflow.ts`](src/workflow.ts): the `orders.approval` workflow, its
    `status` query and the approval window, a `waitForSignal` with a durable
-   timeout.
+   timeout. A saga releases the inventory of a declined or cancelled order.
 2. [`src/activities.ts`](src/activities.ts): the three activities.
 3. [`src/routes.ts`](src/routes.ts): `POST /orders` starts the workflow,
-   `GET /orders/:orderId` queries it or reads its result, and
-   `POST /orders/:orderId/approval` sends the `approval` signal.
+   `GET /orders/:orderId` queries it or reads its result,
+   `POST /orders/:orderId/approval` sends the `approval` signal, and
+   `POST /orders/:orderId/cancellation` asks the workflow to cancel.
 4. [`src/main.ts`](src/main.ts): builds the client and the worker, and runs the
    worker beside the Fastify server.
 

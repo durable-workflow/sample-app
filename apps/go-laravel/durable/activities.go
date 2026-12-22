@@ -30,6 +30,10 @@ func ReserveInventory(ctx context.Context, order Order) (string, error) {
 }
 
 func ChargePayment(ctx context.Context, order Order) (string, error) {
+	if order.Item == "declined" {
+		// Trying again won't help, so the activity fails at the first attempt.
+		return "", &dw.ApplicationError{Type: "PaymentDeclined", Message: "the card was declined", NonRetryable: true}
+	}
 	id := "pay_" + str.ULID()
 	slog.InfoContext(ctx, "charged payment", "order_id", order.OrderID, "amount_cents", order.AmountCents, "payment_id", id)
 	return id, nil

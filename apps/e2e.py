@@ -15,8 +15,8 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-STAGES = {"reserving", "awaiting_approval", "charging", "completed", "rejected", "expired"}
-FINAL = {"completed", "rejected", "expired"}
+STAGES = {"reserving", "awaiting_approval", "charging", "completed", "rejected", "expired", "payment_failed", "cancelled"}
+FINAL = {"completed", "rejected", "expired", "payment_failed", "cancelled"}
 
 
 class Failure(Exception):
@@ -59,8 +59,8 @@ def wait_until_ready(base: str, seconds: float) -> None:
     raise Failure(f"{base}/healthz was not ready after {seconds:.0f}s: {last}")
 
 
-def place(base: str, amount_cents: int) -> str:
-    status, body = request(base, "POST", "/orders", {"item": "lamp", "quantity": 2, "amount_cents": amount_cents})
+def place(base: str, amount_cents: int, item: str = "lamp") -> str:
+    status, body = request(base, "POST", "/orders", {"item": item, "quantity": 2, "amount_cents": amount_cents})
     expect(status == 202, f"POST /orders returned {status}: {body}")
     expect(isinstance(body, dict), f"POST /orders did not return JSON: {body}")
     for key in ("order_id", "workflow_id", "run_id"):
@@ -99,6 +99,19 @@ def decide(base: str, order_id: str, approved: bool) -> None:
     expect(body == {"order_id": order_id, "approved": approved}, f"approval body is {body}")
 
 
+def wait_until_closed(base: str, order_id: str) -> None:
+    """Wait until the order refuses an approval, so its run has closed."""
+    deadline = time.monotonic() + 30
+    status, body = 0, None
+    while time.monotonic() < deadline:
+        status, body = request(base, "POST", f"/orders/{order_id}/approval", {"approved": True})
+        if status == 409:
+            return
+        expect(status == 202, f"approving the cancelled order {order_id} returned {status}: {body}")
+        time.sleep(0.5)
+    raise Failure(f"order {order_id} was still open 30s after it was cancelled: {status} {body}")
+
+
 def run(base: str, app: str, approval_timeout: float) -> None:
     wait_until_ready(base, 300)
     status, page = request(base, "GET", "/")
@@ -129,8 +142,25 @@ def run(base: str, app: str, approval_timeout: float) -> None:
     expect(done["payment_id"] is None, f"an expired order is not charged: {done}")
     print(f"unapproved order expired: {expired}")
 
+    declined = place(base, 2500, item="declined")
+    done = wait_for(base, declined, app, {"payment_failed"}, 60)
+    expect(done["reservation_id"] and done["payment_id"] is None, f"a declined order has no payment: {done}")
+    print(f"declined order released: {declined}")
+
+    cancelled = place(base, 25000)
+    wait_for(base, cancelled, app, {"awaiting_approval"}, 60)
+    status, body = request(base, "POST", f"/orders/{cancelled}/cancellation")
+    expect(status == 202 and body == {"order_id": cancelled}, f"cancellation returned {status}: {body}")
+    done = wait_for(base, cancelled, app, {"cancelled"}, 60)
+    expect(done["reservation_id"] and done["payment_id"] is None, f"a cancelled order is not charged: {done}")
+    wait_until_closed(base, cancelled)
+    done = view(base, cancelled, app)
+    expect(done["stage"] == "cancelled", f"the view of a cancelled order changed when it closed: {done}")
+    print(f"cancelled order released: {cancelled}")
+
     for method, path, body in (
         ("GET", "/orders/does-not-exist", None),
+        ("POST", "/orders/does-not-exist/cancellation", None),
         ("POST", "/orders/does-not-exist/approval", {"approved": True}),
     ):
         status, _ = request(base, method, path, body)
@@ -141,6 +171,8 @@ def run(base: str, app: str, approval_timeout: float) -> None:
     path = f"/orders/{expired}/approval"
     status, body = request(base, "POST", path, {"approved": True})
     expect(status == 409, f"approving a closed order returned {status}, expected 409: {body}")
+    status, body = request(base, "POST", f"/orders/{expired}/cancellation")
+    expect(status == 409, f"cancelling a closed order returned {status}, expected 409: {body}")
     for undecided in ({}, {"approved": None}):
         status, _ = request(base, "POST", path, undecided)
         expect(status == 422, f"the approval {undecided} returned {status}, expected 422")
