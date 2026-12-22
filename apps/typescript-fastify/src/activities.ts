@@ -1,0 +1,23 @@
+// The activities simulate side effects: they return generated IDs.
+
+import { randomUUID } from 'node:crypto';
+
+import { implementActivity } from '@durable-workflow/sdk/worker';
+
+import { chargePayment, releaseInventory, reserveInventory } from './workflow.ts';
+
+export const activities = [
+  implementActivity(reserveInventory, async (_ctx, order) => {
+    const reservationId = `res-${randomUUID()}`;
+    console.log(`reserved ${order.quantity} x ${order.item} for order ${order.order_id}: ${reservationId}`);
+    return reservationId;
+  }),
+  implementActivity(chargePayment, async (_ctx, order) => {
+    const paymentId = `pay-${randomUUID()}`;
+    console.log(`charged ${order.amount_cents} cents for order ${order.order_id}: ${paymentId}`);
+    return paymentId;
+  }),
+  implementActivity(releaseInventory, async (_ctx, reservationId) => {
+    console.log(`released ${reservationId}`);
+  }),
+];

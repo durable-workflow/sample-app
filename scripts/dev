@@ -26,6 +26,7 @@ apps=(
   "python-django|8004|Python, Django"
   "rust-axum|8005|Rust, axum"
   "rust-laravel|8006|Rust, Laravel for Rust"
+  "typescript-fastify|8007|TypeScript, Fastify"
 )
 
 usage() {
@@ -105,7 +106,7 @@ run_app() { # app
   [[ -x "$directory/bin/dev" ]] || { printf 'dev: %s has no bin/dev yet\n' "$directory" >&2; exit 1; }
   app_environment "$1"
   up
-  printf '%-10s http://localhost:%s  (%s)\n' "$1" "$PORT" "$(app_field "$1" stack)"
+  printf '%-19s http://localhost:%s  (%s)\n' "$1" "$PORT" "$(app_field "$1" stack)"
   cd "$directory"
   exec bin/dev
 }
@@ -151,7 +152,7 @@ case "${1:-}" in
   list)
     for entry in "${apps[@]}"; do
       IFS='|' read -r app port stack <<<"$entry"
-      printf '%-14s %-24s http://localhost:%s\n' "$app" "$stack" "$port"
+      printf '%-19s %-24s http://localhost:%s\n' "$app" "$stack" "$port"
     done
     ;;
   up) up ;;

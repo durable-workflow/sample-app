@@ -1,0 +1,44 @@
+name: app typescript-fastify
+
+# ci.yml calls this for every push and pull request; run it alone from the
+# Actions tab.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: typescript-fastify order scenario on the pinned Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: app-typescript-fastify-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.23.4'
+      - name: Verify Node before running application tooling
+        run: node docker/verify-node-trust.mjs
+
+      - name: Typecheck the app
+        working-directory: apps/typescript-fastify
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+
+      - name: Run the order scenario
+        env:
+          # Same tag and digest as the tuple's Docker Hub image.
+          SAMPLE_APP_SERVER_REPOSITORY: ghcr.io/durable-workflow/server
+        run: scripts/dev test typescript-fastify
+
+      - name: Remove the Server
+        if: always()
+        run: scripts/dev reset

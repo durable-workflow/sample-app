@@ -32,6 +32,7 @@ const versionPolicy = {
   'sdk-php': ['[23]', '2.x or 3.x'],
   'sdk-python': stableV2,
   'sdk-rust': ['[23456]', '2.x, 3.x, 4.x, 5.x or 6.x'],
+  'sdk-typescript': ['0', '0.x'],
   workflow: stableV2,
 };
 const stableSuffix = String.raw`\.[0-9]+\.[0-9]+(\+[0-9A-Za-z.-]+)?$`;
@@ -171,6 +172,8 @@ python_version="$(stable_version sdk-python SAMPLE_APP_PYTHON_SDK_VERSION \
   "${SAMPLE_APP_PYTHON_SDK_VERSION:-${tuple[sdk-python]}}")"
 rust_version="$(stable_version sdk-rust SAMPLE_APP_RUST_SDK_VERSION \
   "${SAMPLE_APP_RUST_SDK_VERSION:-${tuple[sdk-rust]}}")"
+typescript_version="$(stable_version sdk-typescript SAMPLE_APP_TYPESCRIPT_SDK_VERSION \
+  "${SAMPLE_APP_TYPESCRIPT_SDK_VERSION:-${tuple[sdk-typescript]}}")"
 
 workflow_pin="${SAMPLE_APP_WORKFLOW_PIN:-}"
 workflow_version="${SAMPLE_APP_WORKFLOW_VERSION:-}"
@@ -190,5 +193,6 @@ emit DURABLE_WORKFLOW_PHP_SDK_VERSION "$php_version"
 emit DURABLE_WORKFLOW_PHP_SDK_PIN "$php_pin"
 emit DURABLE_WORKFLOW_PYTHON_SDK_VERSION "$python_version"
 emit DURABLE_WORKFLOW_RUST_SDK_VERSION "$rust_version"
+emit DURABLE_WORKFLOW_TYPESCRIPT_SDK_VERSION "$typescript_version"
 emit DURABLE_WORKFLOW_WORKFLOW_VERSION "$workflow_version"
 emit DURABLE_WORKFLOW_WORKFLOW_PIN "$workflow_pin"

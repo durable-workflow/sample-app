@@ -71,7 +71,7 @@ class DevcontainerComposeTests(unittest.TestCase):
 
     def test_every_app_and_server_port_is_forwarded_with_a_label(self):
         ports = app_ports()
-        self.assertEqual(len(ports), 6)
+        self.assertEqual(len(ports), 7)
         labels = {**{port: app for app, port in ports.items()}, 8080: "Server and Waterline"}
         self.assertEqual(sorted(labels), sorted(self.devcontainer["forwardPorts"]))
         for port, label in labels.items():

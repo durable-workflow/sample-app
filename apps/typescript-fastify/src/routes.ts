@@ -1,0 +1,78 @@
+// HTTP handlers that start, signal and query order workflows.
+
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+
+import { type Client, ServerError } from '@durable-workflow/sdk';
+import type { FastifyInstance } from 'fastify';
+
+import { config } from './config.ts';
+import { approval, approveOrder, type OrderView, status } from './workflow.ts';
+
+const newOrder = {
+  type: 'object',
+  required: ['item', 'quantity', 'amount_cents'],
+  properties: {
+    item: { type: 'string', pattern: String.raw`\S` },
+    quantity: { type: 'integer', minimum: 1 },
+    amount_cents: { type: 'integer', minimum: 1 },
+  },
+} as const;
+
+const decision = {
+  type: 'object',
+  required: ['approved'],
+  properties: { approved: { type: 'boolean' } },
+} as const;
+
+export async function routes(app: FastifyInstance, { client }: { client: Client }): Promise<void> {
+  const page = await readFile(new URL('../static/index.html', import.meta.url), 'utf8');
+  const workflow = (orderId: string) => client.handle<OrderView>(`order-${orderId}`);
+
+  app.setErrorHandler<Error & { statusCode?: number }>((error, _request, reply) => {
+    if (error instanceof ServerError) {
+      return error.status === 404
+        ? reply.code(404).send({ message: 'order not found' })
+        : reply.code(502).send({ message: error.message });
+    }
+    // Fastify answers 400 for a body that isn't JSON or doesn't match its schema.
+    const code = error.statusCode === 400 ? 422 : (error.statusCode ?? 500);
+    return reply.code(code).send({ message: error.message });
+  });
+
+  app.get('/', (_request, reply) => reply.type('text/html').send(page));
+  app.get('/healthz', () => ({ status: 'ok' }));
+
+  app.post<{ Body: { item: string; quantity: number; amount_cents: number } }>(
+    '/orders',
+    { schema: { body: newOrder } },
+    async (request, reply) => {
+      const { item, quantity, amount_cents } = request.body;
+      const order_id = randomUUID();
+      const started = await client.start(approveOrder, {
+        workflowId: `order-${order_id}`,
+        taskQueue: config.taskQueue,
+        args: [{ order_id, item, quantity, amount_cents, approval_timeout_seconds: config.approvalTimeoutSeconds }],
+      });
+      return reply.code(202).send({ order_id, workflow_id: started.workflowId, run_id: started.runId });
+    },
+  );
+
+  // The `status` query while the order runs, the workflow result once it closed.
+  app.get<{ Params: { orderId: string } }>('/orders/:orderId', async (request) => {
+    const order = workflow(request.params.orderId);
+    const { isTerminal } = await order.describe();
+    return isTerminal ? order.result() : order.query(status);
+  });
+
+  app.post<{ Params: { orderId: string }; Body: { approved: boolean } }>(
+    '/orders/:orderId/approval',
+    { schema: { body: decision } },
+    async (request, reply) => {
+      const { orderId } = request.params;
+      const { approved } = request.body;
+      await workflow(orderId).signal(approval, { approved });
+      return reply.code(202).send({ order_id: orderId, approved });
+    },
+  );
+}

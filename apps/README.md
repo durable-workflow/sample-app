@@ -12,6 +12,7 @@ scenario, so you can compare them, and they share one Durable Workflow Server.
 | [`python-django`](python-django) | Python | [Django](https://www.djangoproject.com) | `durable-workflow` |
 | [`rust-axum`](rust-axum) | Rust | [axum](https://github.com/tokio-rs/axum) | `durable-workflow` |
 | [`rust-laravel`](rust-laravel) | Rust | [Laravel for Rust](https://laravel.com/rust) | `durable-workflow` with `durable-workflow-laravel` |
+| [`typescript-fastify`](typescript-fastify) | TypeScript | [Fastify](https://fastify.dev) | `@durable-workflow/sdk` |
 
 ```bash
 scripts/dev list              # the apps and their ports

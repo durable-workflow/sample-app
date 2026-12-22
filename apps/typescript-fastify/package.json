@@ -1,0 +1,23 @@
+{
+  "name": "orders",
+  "version": "0.1.0",
+  "description": "An order-approval Fastify app whose workflows run on a Durable Workflow Server.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@durable-workflow/sdk": "^0.4.8",
+    "fastify": "^5.12.10"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}

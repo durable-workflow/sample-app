@@ -6,7 +6,7 @@
 	"workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
 	"remoteUser": "dev",
 	"postCreateCommand": ".devcontainer/post-create.sh",
-	"forwardPorts": [8001, 8002, 8003, 8004, 8005, 8006, 8080],
+	"forwardPorts": [8001, 8002, 8003, 8004, 8005, 8006, 8007, 8080],
 	"portsAttributes": {
 		"8001": { "label": "go-laravel" },
 		"8002": { "label": "go-nethttp" },
@@ -14,6 +14,7 @@
 		"8004": { "label": "python-django" },
 		"8005": { "label": "rust-axum" },
 		"8006": { "label": "rust-laravel" },
+		"8007": { "label": "typescript-fastify" },
 		"8080": { "label": "Server and Waterline", "onAutoForward": "notify" }
 	},
 	"customizations": {
