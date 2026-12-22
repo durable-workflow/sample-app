@@ -3,7 +3,7 @@
 [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=durable-workflow_sample-app&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=durable-workflow_sample-app)
 [![ci](https://github.com/durable-workflow/sample-app/actions/workflows/ci.yml/badge.svg)](https://github.com/durable-workflow/sample-app/actions/workflows/ci.yml)
 
-Standard apps on popular Go, PHP, Python and Rust stacks, each running its
+Standard apps on popular Go, PHP, Python, Rust and TypeScript stacks, each running its
 workflows on a Durable Workflow Server with that language's SDK.
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/durable-workflow/sample-app?quickstart=1)
@@ -22,6 +22,7 @@ HTTP endpoints.
 | Python | [`python-django`](apps/python-django) | [Django](https://www.djangoproject.com) | 8004 |
 | Rust | [`rust-axum`](apps/rust-axum) | [axum](https://github.com/tokio-rs/axum) | 8005 |
 | Rust | [`rust-laravel`](apps/rust-laravel) | [Laravel for Rust](https://laravel.com/rust) | 8006 |
+| TypeScript | [`typescript-fastify`](apps/typescript-fastify) | [Fastify](https://fastify.dev) | 8007 |
 
 ## Run an app
 

@@ -39,7 +39,7 @@ class ArtifactTupleTests(unittest.TestCase):
     def test_the_stable_tuple_drives_every_resolved_artifact(self):
         self.assertEqual("durable-workflow.sample-app.polyglot-qualified-artifact-tuple", self.tuple["schema"])
         self.assertEqual(1, self.tuple["schemaVersion"])
-        self.assertEqual(["cli", "sdk-go", "sdk-php", "sdk-python", "sdk-rust", "server", "workflow"],
+        self.assertEqual(["cli", "sdk-go", "sdk-php", "sdk-python", "sdk-rust", "sdk-typescript", "server", "workflow"],
                          list(self.tuple["artifacts"]))
         for version in self.tuple["artifacts"].values():
             self.assertRegex(version, r"^\d+\.\d+\.\d+$")
@@ -56,6 +56,7 @@ class ArtifactTupleTests(unittest.TestCase):
         self.assertEqual(artifacts["sdk-php"], resolved["DURABLE_WORKFLOW_PHP_SDK_VERSION"])
         self.assertEqual(artifacts["sdk-python"], resolved["DURABLE_WORKFLOW_PYTHON_SDK_VERSION"])
         self.assertEqual(artifacts["sdk-rust"], resolved["DURABLE_WORKFLOW_RUST_SDK_VERSION"])
+        self.assertEqual(artifacts["sdk-typescript"], resolved["DURABLE_WORKFLOW_TYPESCRIPT_SDK_VERSION"])
         self.assertEqual(artifacts["workflow"], resolved["DURABLE_WORKFLOW_WORKFLOW_VERSION"])
         self.assertEqual("durable-workflow/sdk:" + artifacts["sdk-php"], resolved["DURABLE_WORKFLOW_PHP_SDK_PIN"])
 

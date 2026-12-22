@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Install the locked dependencies, then run the app: one process serves HTTP on
+# $PORT and runs the worker. SIGTERM or Ctrl+C stops both.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+npm ci --ignore-scripts --no-audit --no-fund
+exec node src/main.ts

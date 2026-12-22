@@ -61,7 +61,8 @@ class DevScriptTests(unittest.TestCase):
         result = self.run_dev("list")
         self.assertEqual(0, result.returncode, result.stderr)
         apps = [line.split()[0] for line in result.stdout.splitlines()]
-        self.assertEqual(["go-laravel", "go-nethttp", "php-laravel", "python-django", "rust-axum", "rust-laravel"], apps)
+        self.assertEqual(["go-laravel", "go-nethttp", "php-laravel", "python-django", "rust-axum", "rust-laravel",
+                          "typescript-fastify"], apps)
         self.assertEqual(sorted(apps), apps)
         for app in apps:
             self.assertTrue(os.access(ROOT / "apps" / app / "bin/dev", os.X_OK), app)
