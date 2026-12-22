@@ -2,14 +2,14 @@
 
 The order-approval scenario on Go's standard library: `net/http` routing and
 `html/template`. Its one dependency is the Durable Workflow Go SDK,
-`go.durable-workflow.com/sdk` v1.21.0. It needs Go 1.26 or newer.
+`go.durable-workflow.com/sdk` v1.21.2. It needs Go 1.26 or newer.
 
 ## Run it
 
 From the repository root:
 
 ```bash
-scripts/dev go-nethttp        # Server and Waterline, then this app on http://localhost:8002
+scripts/dev go-nethttp        # the Server, then this app on http://localhost:8002
 scripts/dev test go-nethttp   # the shared end-to-end scenario
 ```
 

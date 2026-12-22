@@ -15,7 +15,7 @@ It needs Go 1.27, Node.js for `laravel dev`, and the
 From the repository root:
 
 ```bash
-scripts/dev go-laravel        # Server and Waterline, then this app on http://localhost:8001
+scripts/dev go-laravel        # the Server, then this app on http://localhost:8001
 scripts/dev test go-laravel   # the shared end-to-end scenario
 ```
 

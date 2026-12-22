@@ -12,7 +12,7 @@ its workflow.
 From the repository root:
 
 ```bash
-scripts/dev php-laravel        # Server + Waterline, then the app on http://localhost:8003
+scripts/dev php-laravel        # the Server, then the app on http://localhost:8003
 scripts/dev test php-laravel   # run the shared order scenario against it
 ```
 

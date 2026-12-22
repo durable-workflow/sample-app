@@ -109,7 +109,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-"${compose[@]}" pull server waterline
+"${compose[@]}" pull server
 "${compose[@]}" up --detach --no-build
 run_in_ready_devcontainer workspace .devcontainer/post-create.sh
 "${compose[@]}" up --detach --no-build --wait
@@ -118,13 +118,13 @@ run_in_ready_devcontainer workspace .devcontainer/post-create.sh
 "${compose[@]}" exec -T --user root workspace /bin/sh /usr/local/share/sample-app/require-fixed-bookworm-apt.sh
 "${compose[@]}" exec -T --user root workspace php /usr/local/share/sample-app/brotli/verify-runtime.php
 
-# The toolchains, the Server and Waterline on the workspace's localhost, and
+# The toolchains, the Server and its Waterline on the workspace's localhost, and
 # one app's scenario end to end against that Server.
 run_in_ready_devcontainer workspace bash -euc '
   verify-devcontainer-image
   docker compose version >/dev/null
   scripts/dev up | grep -Fx "Server     http://localhost:8080"
-  curl --fail --silent http://localhost:8090/up >/dev/null
+  scripts/dev up | grep -Fx "Waterline  http://localhost:8080/waterline/"
   scripts/dev test python-django
 '
 "${compose[@]}" exec -T workspace sshd -t

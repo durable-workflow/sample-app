@@ -2,7 +2,7 @@
 # One entry point for the per-language apps in apps/.
 #
 #   scripts/dev list               show the apps, e.g. go-nethttp or rust-laravel
-#   scripts/dev up                 start the shared Server and Waterline
+#   scripts/dev up                 start the shared Server, with Waterline
 #   scripts/dev <app>              start the Server, then that app and its worker
 #   scripts/dev test <app>         run the shared end-to-end scenario against an app
 #   scripts/dev down | reset       stop the Server (reset also deletes its data)
@@ -52,10 +52,9 @@ resolve_images() {
   local name value
   while IFS='=' read -r name value; do
     case "$name" in
-      DURABLE_SERVER_IMAGE|DURABLE_WORKFLOW_WATERLINE_VERSION) export "$name=$value" ;;
+      DURABLE_SERVER_IMAGE) export "$name=$value" ;;
     esac
   done < <("$root/scripts/resolve-current-artifacts.sh")
-  export DURABLE_WORKFLOW_WATERLINE_IMAGE="durableworkflow/waterline:${DURABLE_WORKFLOW_WATERLINE_VERSION}"
 }
 
 ready() { # url
@@ -64,7 +63,6 @@ ready() { # url
 
 up() {
   local server_url="${external_server_url:-http://localhost:${DURABLE_WORKFLOW_SERVER_PORT:-8080}}"
-  local waterline_url="http://localhost:${DURABLE_WORKFLOW_WATERLINE_PORT:-8090}"
   local attempt
   if [[ -n "$external_server_url" ]]; then
     # A Server that is still starting, like the Codespace's, gets a minute.
@@ -78,11 +76,12 @@ up() {
     done
   elif ! ready "$server_url/api/ready"; then
     resolve_images
-    "${compose[@]}" up -d --wait server waterline
+    "${compose[@]}" up -d --wait --remove-orphans
   fi
   printf 'Server     %s\n' "$server_url"
-  if ready "$waterline_url/up"; then
-    printf 'Waterline  %s\n' "$waterline_url"
+  # A Server of your own may not have its Waterline UI turned on.
+  if ready "$server_url/waterline/"; then
+    printf 'Waterline  %s\n' "$server_url/waterline/"
   fi
 }
 
@@ -130,8 +129,8 @@ case "${1:-}" in
     done
     ;;
   up) up ;;
-  down) resolve_images; "${compose[@]}" down ;;
-  reset) resolve_images; "${compose[@]}" down --volumes ;;
+  down) resolve_images; "${compose[@]}" down --remove-orphans ;;
+  reset) resolve_images; "${compose[@]}" down --volumes --remove-orphans ;;
   test) [[ $# -eq 2 ]] || usage 2; test_app "$2" ;;
   *) [[ $# -eq 1 ]] || usage 2; run_app "$1" ;;
 esac

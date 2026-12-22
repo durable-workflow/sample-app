@@ -2,11 +2,11 @@
 	"name": "Durable Workflow Sample App",
 	"dockerComposeFile": ["compose.yaml"],
 	"service": "workspace",
-	"runServices": ["workspace", "server", "waterline"],
+	"runServices": ["workspace", "server"],
 	"workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
 	"remoteUser": "dev",
 	"postCreateCommand": ".devcontainer/post-create.sh",
-	"forwardPorts": [8001, 8002, 8003, 8004, 8005, 8006, 8080, 8090],
+	"forwardPorts": [8001, 8002, 8003, 8004, 8005, 8006, 8080],
 	"portsAttributes": {
 		"8001": { "label": "go-laravel" },
 		"8002": { "label": "go-nethttp" },
@@ -14,8 +14,7 @@
 		"8004": { "label": "python-django" },
 		"8005": { "label": "rust-axum" },
 		"8006": { "label": "rust-laravel" },
-		"8080": { "label": "Server", "onAutoForward": "silent" },
-		"8090": { "label": "Waterline", "onAutoForward": "notify" }
+		"8080": { "label": "Server and Waterline", "onAutoForward": "notify" }
 	},
 	"customizations": {
 		"codespaces": {

@@ -25,8 +25,8 @@ HTTP endpoints.
 
 ## Run an app
 
-A Codespace opens with every toolchain installed and the Server and Waterline
-already running. Elsewhere you need Docker and the app's toolchain; each app's
+A Codespace opens with every toolchain installed and the Server already
+running. Elsewhere you need Docker and the app's toolchain; each app's
 README lists it.
 
 ```bash
@@ -37,8 +37,15 @@ scripts/dev down              # stop the Server (reset also deletes its data)
 ```
 
 Open the app's port to place an order. The Server listens on
-<http://localhost:8080>, and Waterline, the workflow UI, on
-<http://localhost:8090>. The Codespace forwards all of them.
+<http://localhost:8080>. The Codespace forwards all of these ports.
+
+### Watch the workflows in Waterline
+
+The Server also serves Waterline, the workflow UI, on
+<http://localhost:8080/waterline/>. In a Codespace, open the forwarded port 8080
+and add `/waterline/` to its address. Sign in with the Server token, which is
+`dev-token` here. Choose "Read only for this session" to look around without
+being able to change anything.
 
 ## Use your own Server
 
@@ -55,8 +62,8 @@ scripts/dev go-nethttp
 ## Versions
 
 [`polyglot/qualified-artifact-tuple.json`](polyglot/qualified-artifact-tuple.json)
-pins the Server image by digest, Waterline and the `dw` CLI that `scripts/dev`
-and the Codespace run. Each app pins its SDK in its own lock file.
+pins the Server image by digest and the `dw` CLI that `scripts/dev` and the
+Codespace run. Each app pins its SDK in its own lock file.
 
 The Server keeps its data in a Docker volume. When the tuple moves to a Server
 release with a schema change, run `scripts/dev reset` to start empty, or follow
