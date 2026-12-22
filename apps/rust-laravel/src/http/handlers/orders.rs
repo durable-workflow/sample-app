@@ -53,7 +53,7 @@ pub async fn show(
 ) -> laravel::Result<Json<Value>> {
     let workflow = workflows.workflow(workflow_id(&order_id));
     let handle = workflow.handle().expect("the facade is backed by a Server");
-    let description = handle.describe().await.map_err(not_found_or)?;
+    let description = handle.describe().await.map_err(refusal_or)?;
     if description.is_terminal() {
         let result = description
             .output
@@ -61,7 +61,7 @@ pub async fn show(
         return Ok(Json(result));
     }
 
-    let view = workflow.query("status", ()).await.map_err(not_found_or)?;
+    let view = workflow.query("status", ()).await.map_err(refusal_or)?;
     Ok(Json(view))
 }
 
@@ -85,7 +85,7 @@ pub async fn approve(
             json!({ "approved": decision.approved }),
         )
         .await
-        .map_err(not_found_or)?;
+        .map_err(refusal_or)?;
 
     Ok((
         StatusCode::ACCEPTED,
@@ -97,11 +97,15 @@ fn workflow_id(order_id: &str) -> String {
     format!("order-{order_id}")
 }
 
-/// An unknown order is a `404`; any other error stays the Server's.
-fn not_found_or(error: impl Into<durable_workflow_laravel::Error>) -> laravel::Error {
+/// An unknown order is a `404` and a closed one a `409`; any other error stays
+/// the Server's.
+fn refusal_or(error: impl Into<durable_workflow_laravel::Error>) -> laravel::Error {
     let error = error.into();
     match error.sdk() {
         Some(durable_workflow::Error::Http { status, .. }) if status.as_u16() == 404 => laravel::abort(404),
+        Some(durable_workflow::Error::Http { status, .. }) if status.as_u16() == 409 => {
+            laravel::abort_with(409, "order is already closed")
+        }
         Some(durable_workflow::Error::QueryFailed(failure)) if failure.status == 404 => laravel::abort(404),
         _ => error.into(),
     }

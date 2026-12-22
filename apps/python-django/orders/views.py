@@ -81,7 +81,7 @@ async def decide_approval(request, order_id):
         except WorkflowNotFound:
             return JsonResponse({"error": "order not found"}, status=404)
         except SignalFailed:
-            return JsonResponse({"error": "order is no longer awaiting a decision"}, status=409)
+            return JsonResponse({"error": "order is already closed"}, status=409)
     return JsonResponse({"order_id": order_id, "approved": approved}, status=202)
 
 
@@ -96,6 +96,6 @@ def parse_order(body):
     for number in (quantity, amount_cents):
         if not isinstance(number, int) or isinstance(number, bool):
             return None
-    if quantity < 1 or amount_cents < 0:
+    if quantity < 1 or amount_cents < 1:
         return None
     return {"item": item.strip(), "quantity": quantity, "amount_cents": amount_cents}

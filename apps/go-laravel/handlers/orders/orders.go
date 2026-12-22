@@ -2,6 +2,7 @@ package orders
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -117,6 +118,10 @@ func Approve(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := client.Signal(r, run, durable.Approval, durable.Decision{Approved: *form.Approved}); err != nil {
+		var refusal *client.Error
+		if errors.As(err, &refusal) && refusal.StatusCode == http.StatusConflict {
+			return web.Abortf(http.StatusConflict, "order is already closed")
+		}
 		return web.Fail(err)
 	}
 	return web.JSON(map[string]any{

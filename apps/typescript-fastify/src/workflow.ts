@@ -50,7 +50,7 @@ export const approveOrder = defineWorkflow(
       // Resolves with the signal's arguments, or with null when the durable
       // timeout ends first.
       const decision = await ctx.waitForSignal(approval, { timeout: order.approval_timeout_seconds });
-      if (decision?.[0].approved !== true) {
+      if (decision?.[0]?.approved !== true) {
         await ctx.activity(releaseInventory, reservationId);
         view.stage = decision === null ? 'expired' : 'rejected';
         return view;

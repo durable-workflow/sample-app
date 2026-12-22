@@ -84,7 +84,8 @@ leaves the app.
 | `GET /healthz` | `200` |
 | `POST /orders` with `{"item": string, "quantity": int, "amount_cents": int}` | `202` with `{"order_id", "workflow_id", "run_id"}` |
 | `GET /orders/{order_id}` | `200` with the order view: the `status` query while the workflow runs, its result once it has closed; `404` for an unknown order |
-| `POST /orders/{order_id}/approval` with `{"approved": bool}` | `202` with `{"order_id", "approved"}`; `404` for an unknown order |
+| `POST /orders/{order_id}/approval` with `{"approved": bool}` | `202` with `{"order_id", "approved"}`; `404` for an unknown order; `409` once the order has closed |
 
-Invalid order input returns `422`. JSON requests and responses use
+Invalid order input returns `422`, and so does an approval whose
+`approved` is missing or null. JSON requests and responses use
 `application/json`.
