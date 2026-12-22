@@ -4,11 +4,18 @@ Workflow code is replayed from history, so it stays deterministic: side effects
 go through activities, and waiting goes through the Server's durable timers.
 """
 
-from durable_workflow import workflow
+from durable_workflow import ActivityRetryPolicy, workflow
 from durable_workflow.errors import ActivityFailed, WorkflowCancelled
 
 APP = "python-django"
 APPROVAL_THRESHOLD_CENTS = 10_000
+
+# A worker can be killed in the middle of an activity. The Server then starts the
+# activity again after its time limit. Without a retry policy, the order would fail.
+ACTIVITY_OPTIONS = {
+    "start_to_close_timeout": 30,
+    "retry_policy": ActivityRetryPolicy(max_attempts=5, backoff_seconds=[2]),
+}
 
 
 @workflow.defn(name="orders.approval")
@@ -50,9 +57,9 @@ class OrderApproval:
             raise
 
     def reserve_and_charge(self, ctx, order: dict, saga):
-        reservation_id = yield ctx.schedule_activity("orders.reserve_inventory", [order])
+        reservation_id = yield ctx.schedule_activity("orders.reserve_inventory", [order], **ACTIVITY_OPTIONS)
         self.view["reservation_id"] = reservation_id
-        saga.add_compensation("orders.release_inventory", [reservation_id])
+        saga.add_compensation("orders.release_inventory", [reservation_id], **ACTIVITY_OPTIONS)
 
         if order["amount_cents"] >= APPROVAL_THRESHOLD_CENTS:
             self.view["stage"] = "awaiting_approval"
@@ -64,7 +71,7 @@ class OrderApproval:
                 timeout=order["approval_timeout_seconds"],
             )
             if not decided or not self.approved:
-                yield ctx.schedule_activity("orders.release_inventory", [reservation_id])
+                yield ctx.schedule_activity("orders.release_inventory", [reservation_id], **ACTIVITY_OPTIONS)
                 self.view["stage"] = "rejected" if decided else "expired"
                 return self.view
 
@@ -72,6 +79,6 @@ class OrderApproval:
         # The shield lets a started charge finish: a cancellation request that
         # arrives now is too late, and the order completes.
         with ctx.cancellation_shield():
-            payment_id = yield ctx.schedule_activity("orders.charge_payment", [order])
+            payment_id = yield ctx.schedule_activity("orders.charge_payment", [order], **ACTIVITY_OPTIONS)
         self.view.update(stage="completed", payment_id=payment_id)
         return self.view

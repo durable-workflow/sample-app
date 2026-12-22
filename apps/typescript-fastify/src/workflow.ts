@@ -30,9 +30,13 @@ export interface OrderView {
   app: string;
 }
 
-export const reserveInventory = defineActivity<[order: Order], string>('orders.reserve_inventory');
-export const chargePayment = defineActivity<[order: Order], string>('orders.charge_payment');
-export const releaseInventory = defineActivity<[reservationId: string], void>('orders.release_inventory');
+// A worker can be killed in the middle of an activity. The Server then starts the
+// activity again after its time limit. Without a retry policy, the order would fail.
+const activityOptions = { startToCloseTimeout: 30, retryPolicy: { maxAttempts: 5, backoffSeconds: [2] } };
+
+export const reserveInventory = defineActivity<[order: Order], string>('orders.reserve_inventory', activityOptions);
+export const chargePayment = defineActivity<[order: Order], string>('orders.charge_payment', activityOptions);
+export const releaseInventory = defineActivity<[reservationId: string], void>('orders.release_inventory', activityOptions);
 
 export const approval = defineSignal<[decision: { approved: boolean }]>('approval');
 export const status = defineQuery<[], OrderView>('status');

@@ -62,6 +62,17 @@ type orderState struct {
 
 type stateKey struct{}
 
+// activityOptions apply to every activity. A worker can be killed in the middle of
+// one. The Server then starts it again after the time limit. Without a retry
+// policy, the order would fail.
+var activityOptions = workflow.ActivityOptions{
+	StartToCloseTimeout: 30 * time.Second,
+	RetryPolicy: &workflow.ActivityRetryPolicy{
+		MaxAttempts: 5,
+		Backoff:     []time.Duration{2 * time.Second},
+	},
+}
+
 // approveOrder is the workflow. Each activity call and the approval wait are
 // recorded by the Server, so a restarted worker resumes where it stopped.
 func approveOrder(ctx workflow.Context, order Order) (OrderView, error) {
@@ -71,13 +82,13 @@ func approveOrder(ctx workflow.Context, order Order) (OrderView, error) {
 	// The saga records how to undo each step once the step is done.
 	saga := workflow.NewSaga(workflow.SagaOptions{})
 
-	reservationID, err := workflow.CallActivity(ctx, reserveInventory, order)
+	reservationID, err := workflow.CallActivityWithOptions(ctx, reserveInventory, order, activityOptions)
 	if err != nil {
 		return OrderView{}, state.cancel(ctx, saga, err)
 	}
 	state.view.ReservationID = &reservationID
 	saga.AddCompensation("release-inventory", func(ctx workflow.Context) error {
-		_, err := workflow.CallActivity(ctx, releaseInventory, Reservation{ReservationID: reservationID})
+		_, err := workflow.CallActivityWithOptions(ctx, releaseInventory, Reservation{ReservationID: reservationID}, activityOptions)
 		return err
 	})
 
@@ -106,7 +117,7 @@ func approveOrder(ctx workflow.Context, order Order) (OrderView, error) {
 	}
 
 	state.view.Stage = StageCharging
-	paymentID, err := workflow.CallActivity(ctx, chargePayment, order)
+	paymentID, err := workflow.CallActivityWithOptions(ctx, chargePayment, order, activityOptions)
 	var declined *dw.ActivityError
 	if errors.As(err, &declined) {
 		if err := saga.Compensate(ctx, nil); err != nil {

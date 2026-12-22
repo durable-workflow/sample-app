@@ -21,7 +21,15 @@ use Illuminate\Support\Str;
  */
 class OrderApprovalWorkflow
 {
-    private const ACTIVITY_OPTIONS = ['start_to_close_timeout' => '30 seconds'];
+    /**
+     * A worker can be killed in the middle of an activity. The Server then starts
+     * the activity again after its time limit. Without a retry policy, the order
+     * would fail.
+     */
+    private const ACTIVITY_OPTIONS = [
+        'start_to_close_timeout' => '30 seconds',
+        'retry_policy' => ['max_attempts' => 5, 'backoff_seconds' => [2]],
+    ];
 
     #[Workflow('orders.approval')]
     public function run(WorkflowContext $context, array $order): array
