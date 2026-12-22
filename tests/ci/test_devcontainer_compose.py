@@ -1,4 +1,4 @@
-"""The Codespace runs the qualified Server and Waterline and forwards every app's port."""
+"""The Codespace runs the qualified Server with its Waterline UI and forwards every app's port."""
 
 import json
 import pathlib
@@ -37,14 +37,19 @@ class DevcontainerComposeTests(unittest.TestCase):
         self.images = service_images((ROOT / ".devcontainer/compose.yaml").read_text())
         self.devcontainer = json.loads((ROOT / ".devcontainer/devcontainer.json").read_text())
 
-    def test_server_and_waterline_images_match_the_qualified_tuple(self):
-        expected = {"server": self.tuple["serverImage"],
-                    "waterline": "durableworkflow/waterline:" + self.tuple["artifacts"]["waterline"]}
-        for service, image in expected.items():
-            with self.subTest(service=service):
-                self.assertEqual(image, self.images.get(service),
-                                 f"Set the {service} image in .devcontainer/compose.yaml to {image}, "
-                                 "from polyglot/qualified-artifact-tuple.json")
+    def test_the_server_image_matches_the_qualified_tuple(self):
+        image = self.tuple["serverImage"]
+        self.assertEqual(image, self.images.get("server"),
+                         f"Set the server image in .devcontainer/compose.yaml to {image}, "
+                         "from polyglot/qualified-artifact-tuple.json")
+        self.assertEqual(["server", "workspace"], sorted(self.images))
+
+    def test_both_compose_files_turn_on_the_built_in_waterline(self):
+        for path in (".devcontainer/compose.yaml", "apps/compose.yaml"):
+            with self.subTest(path=path):
+                source = (ROOT / path).read_text()
+                self.assertIn('DW_WATERLINE_ENABLED: "true"', source)
+                self.assertIn('DW_WATERLINE_COOKIE_SECURE: "false"', source)
 
     def test_the_parser_sees_a_stale_pin(self):
         source = (ROOT / ".devcontainer/compose.yaml").read_text()
@@ -52,16 +57,16 @@ class DevcontainerComposeTests(unittest.TestCase):
         self.assertNotEqual(source, stale)
         self.assertNotEqual(self.tuple["serverImage"], service_images(stale)["server"])
 
-    def test_server_and_waterline_share_the_workspace_network(self):
+    def test_the_server_shares_the_workspace_network(self):
         source = (ROOT / ".devcontainer/compose.yaml").read_text()
         self.assertEqual(self.devcontainer["service"], "workspace")
-        self.assertEqual(source.count("network_mode: service:workspace"), 2)
-        self.assertEqual(sorted(self.devcontainer["runServices"]), ["server", "waterline", "workspace"])
+        self.assertEqual(source.count("network_mode: service:workspace"), 1)
+        self.assertEqual(sorted(self.devcontainer["runServices"]), ["server", "workspace"])
 
-    def test_every_app_server_and_waterline_port_is_forwarded_with_a_label(self):
+    def test_every_app_and_server_port_is_forwarded_with_a_label(self):
         ports = app_ports()
         self.assertEqual(len(ports), 6)
-        labels = {**{port: app for app, port in ports.items()}, 8080: "Server", 8090: "Waterline"}
+        labels = {**{port: app for app, port in ports.items()}, 8080: "Server and Waterline"}
         self.assertEqual(sorted(labels), sorted(self.devcontainer["forwardPorts"]))
         for port, label in labels.items():
             with self.subTest(port=port):

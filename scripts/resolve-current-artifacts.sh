@@ -33,7 +33,6 @@ const versionPolicy = {
   'sdk-python': stableV2,
   'sdk-rust': ['[23456]', '2.x, 3.x, 4.x, 5.x or 6.x'],
   workflow: stableV2,
-  waterline: stableV2,
 };
 const stableSuffix = String.raw`\.[0-9]+\.[0-9]+(\+[0-9A-Za-z.-]+)?$`;
 
@@ -182,15 +181,6 @@ workflow_version="$(stable_version workflow DURABLE_WORKFLOW_WORKFLOW_VERSION \
   "${workflow_version:-${tuple[workflow]}}")"
 workflow_pin="${workflow_pin:-durable-workflow/workflow:${workflow_version}}"
 
-waterline_pin="${SAMPLE_APP_WATERLINE_PIN:-}"
-waterline_version="${SAMPLE_APP_WATERLINE_VERSION:-}"
-if [[ -z "$waterline_version" && -n "$waterline_pin" ]]; then
-  waterline_version="$(version_from_pin "$waterline_pin")"
-fi
-waterline_version="$(stable_version waterline DURABLE_WORKFLOW_WATERLINE_VERSION \
-  "${waterline_version:-${tuple[waterline]}}")"
-waterline_pin="${waterline_pin:-durable-workflow/waterline:${waterline_version}}"
-
 emit DURABLE_SERVER_IMAGE "$server_image"
 emit DURABLE_SERVER_VERSION "$server_version"
 emit DURABLE_WORKFLOW_CLI_VERSION "$cli_version"
@@ -202,5 +192,3 @@ emit DURABLE_WORKFLOW_PYTHON_SDK_VERSION "$python_version"
 emit DURABLE_WORKFLOW_RUST_SDK_VERSION "$rust_version"
 emit DURABLE_WORKFLOW_WORKFLOW_VERSION "$workflow_version"
 emit DURABLE_WORKFLOW_WORKFLOW_PIN "$workflow_pin"
-emit DURABLE_WORKFLOW_WATERLINE_VERSION "$waterline_version"
-emit DURABLE_WORKFLOW_WATERLINE_PIN "$waterline_pin"

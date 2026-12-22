@@ -2,7 +2,7 @@
 
 A [Laravel for Rust](https://laravel.com/rust) 0.4 app that runs the shared
 order-approval scenario with the Durable Workflow Rust SDK,
-[`durable-workflow`](https://crates.io/crates/durable-workflow) 6.9.0, through
+[`durable-workflow`](https://crates.io/crates/durable-workflow) 6.9.2, through
 its Laravel integration,
 [`durable-workflow-laravel`](https://crates.io/crates/durable-workflow-laravel) 0.9.0.
 The integration's service provider builds the client and the worker from
@@ -19,7 +19,7 @@ You need Rust 1.99 or later, Node.js 22.18 or later with npm, and Docker. From
 the repository root:
 
 ```bash
-scripts/dev rust-laravel       # Server + Waterline, then the app on http://localhost:8006
+scripts/dev rust-laravel       # the Server, then the app on http://localhost:8006
 scripts/dev test rust-laravel  # the end-to-end scenario
 ```
 

@@ -1,9 +1,9 @@
 # The Codespace: a workspace container with every app's toolchain, and the
-# Durable Workflow Server and Waterline sharing its network namespace, so
-# http://localhost:8080 and http://localhost:8090 work inside it and forward
-# out of it like the apps' ports do.
+# Durable Workflow Server sharing its network namespace, so
+# http://localhost:8080 works inside it and forwards out of it like the apps'
+# ports do. The Server also serves Waterline, at /waterline/.
 #
-# The Server and Waterline images match polyglot/qualified-artifact-tuple.json;
+# The Server image matches polyglot/qualified-artifact-tuple.json;
 # tests/ci/test_devcontainer_compose.py keeps them in sync.
 
 services:
@@ -28,6 +28,10 @@ services:
       DW_AUTH_DRIVER: token
       DW_AUTH_TOKEN: dev-token
       DW_WORKER_POLL_TIMEOUT: "3"
+      # Waterline, the operator UI, at /waterline/. Sign in with the token above.
+      DW_WATERLINE_ENABLED: "true"
+      # Browsers reach this Server over plain HTTP on localhost.
+      DW_WATERLINE_COOKIE_SECURE: "false"
     volumes:
       - server-database:/app/database
     # The native image has no curl; bash's /dev/tcp reads /api/ready.
@@ -44,29 +48,5 @@ services:
       timeout: 3s
       retries: 60
 
-  waterline:
-    image: durableworkflow/waterline:2.25.12
-    network_mode: service:workspace
-    restart: unless-stopped
-    environment:
-      PORT: "8090"
-      APP_URL: http://localhost:8090
-      WATERLINE_SERVER_ENDPOINT: http://localhost:8080
-      WATERLINE_SERVER_TOKEN: dev-token
-      WATERLINE_NAMESPACE: default
-      WATERLINE_ACCESS_MODE: read_only
-      WATERLINE_ALLOW_UNAUTHENTICATED: "true"
-    volumes:
-      - waterline-data:/data
-    depends_on:
-      server:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8090/up') === false ? 1 : 0);"]
-      interval: 2s
-      timeout: 3s
-      retries: 60
-
 volumes:
   server-database:
-  waterline-data:

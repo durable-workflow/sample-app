@@ -1,4 +1,4 @@
-"""The qualified tuple and its resolver, which scripts/dev reads for the Server and Waterline images."""
+"""The qualified tuple and its resolver, which scripts/dev reads for the Server image."""
 
 import json
 import os
@@ -39,7 +39,7 @@ class ArtifactTupleTests(unittest.TestCase):
     def test_the_stable_tuple_drives_every_resolved_artifact(self):
         self.assertEqual("durable-workflow.sample-app.polyglot-qualified-artifact-tuple", self.tuple["schema"])
         self.assertEqual(1, self.tuple["schemaVersion"])
-        self.assertEqual(["cli", "sdk-go", "sdk-php", "sdk-python", "sdk-rust", "server", "waterline", "workflow"],
+        self.assertEqual(["cli", "sdk-go", "sdk-php", "sdk-python", "sdk-rust", "server", "workflow"],
                          list(self.tuple["artifacts"]))
         for version in self.tuple["artifacts"].values():
             self.assertRegex(version, r"^\d+\.\d+\.\d+$")
@@ -51,7 +51,6 @@ class ArtifactTupleTests(unittest.TestCase):
         artifacts = self.tuple["artifacts"]
         self.assertEqual(self.tuple["serverImage"], resolved["DURABLE_SERVER_IMAGE"])
         self.assertEqual(artifacts["server"], resolved["DURABLE_SERVER_VERSION"])
-        self.assertEqual(artifacts["waterline"], resolved["DURABLE_WORKFLOW_WATERLINE_VERSION"])
         self.assertEqual(artifacts["cli"], resolved["DURABLE_WORKFLOW_CLI_VERSION"])
         self.assertEqual(artifacts["sdk-go"], resolved["DURABLE_WORKFLOW_GO_SDK_VERSION"])
         self.assertEqual(artifacts["sdk-php"], resolved["DURABLE_WORKFLOW_PHP_SDK_VERSION"])

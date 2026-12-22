@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "31370d03dbd2c0c74788e378d50cf732",
+    "content-hash": "c30a7c1fe7bdb562ace1604c649a7aac",
     "packages": [
         {
             "name": "apache/avro",

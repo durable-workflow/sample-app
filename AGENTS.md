@@ -20,9 +20,8 @@ the shared scenario in [`apps/README.md`](apps/README.md).
   `ci.yml`, a forwarded port in `.devcontainer/devcontainer.json`, and a row in
   the root README's table.
 - [`polyglot/qualified-artifact-tuple.json`](polyglot/qualified-artifact-tuple.json)
-  pins the Server, Waterline and CLI. When it changes, update the Server and
-  Waterline images in `.devcontainer/compose.yaml` too; `ci.yml` checks they
-  match.
+  pins the Server and CLI. When the Server changes, update its image in
+  `.devcontainer/compose.yaml` too; `ci.yml` checks they match.
 - In reader-facing text, list languages as Go, PHP, Python, Rust, TypeScript.
 - The Codespace image (`.devcontainer/docker/Dockerfile`) already has every
   toolchain. Do not install operating-system packages, run `rustup` or rebuild

@@ -14,8 +14,10 @@ DEV = ROOT / "scripts/dev"
 
 
 class Ready(http.server.BaseHTTPRequestHandler):
+    paths = ("/api/ready", "/waterline/")
+
     def do_GET(self):
-        self.send_response(200 if self.path in ("/api/ready", "/up") else 404)
+        self.send_response(200 if self.path in self.paths else 404)
         self.end_headers()
 
     def log_message(self, *arguments):
@@ -26,6 +28,10 @@ def free_port():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]
+
+
+class ReadyWithoutWaterline(Ready):
+    paths = ("/api/ready",)
 
 
 class DevScriptTests(unittest.TestCase):
@@ -44,8 +50,8 @@ class DevScriptTests(unittest.TestCase):
         return subprocess.run([str(DEV), *arguments], env={**self.environment, **environment},
                               capture_output=True, text=True, timeout=60)
 
-    def serve(self):
-        server = http.server.HTTPServer(("127.0.0.1", 0), Ready)
+    def serve(self, handler=Ready):
+        server = http.server.HTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
@@ -62,15 +68,14 @@ class DevScriptTests(unittest.TestCase):
 
     def test_a_ready_local_server_is_reused_without_compose(self):
         port = self.serve()
-        result = self.run_dev("up", DURABLE_WORKFLOW_SERVER_PORT=str(port), DURABLE_WORKFLOW_WATERLINE_PORT=str(port))
+        result = self.run_dev("up", DURABLE_WORKFLOW_SERVER_PORT=str(port))
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn(f"Server     http://localhost:{port}", result.stdout)
-        self.assertIn(f"Waterline  http://localhost:{port}", result.stdout)
+        self.assertIn(f"Waterline  http://localhost:{port}/waterline/", result.stdout)
 
     def test_a_given_server_url_is_used_and_never_replaced_with_compose(self):
-        port = self.serve()
-        result = self.run_dev("up", DURABLE_WORKFLOW_SERVER_URL=f"http://127.0.0.1:{port}",
-                              DURABLE_WORKFLOW_WATERLINE_PORT=str(free_port()))
+        port = self.serve(ReadyWithoutWaterline)
+        result = self.run_dev("up", DURABLE_WORKFLOW_SERVER_URL=f"http://127.0.0.1:{port}")
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(f"Server     http://127.0.0.1:{port}\n", result.stdout)
 

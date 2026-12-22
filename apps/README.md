@@ -15,13 +15,14 @@ scenario, so you can compare them, and they share one Durable Workflow Server.
 
 ```bash
 scripts/dev list              # the apps and their ports
-scripts/dev rust-axum         # Server + Waterline, then the app and its worker
+scripts/dev rust-axum         # the Server, then the app and its worker
 scripts/dev test rust-axum    # run the shared scenario against the app
 scripts/dev down              # stop the Server (reset also deletes its data)
 ```
 
-The Server listens on <http://localhost:8080> and Waterline, the workflow UI,
-on <http://localhost:8090>. Both images are pinned by
+The Server listens on <http://localhost:8080> and serves Waterline, the
+workflow UI, on <http://localhost:8080/waterline/>. Sign in to Waterline with
+the Server token, `dev-token`. The Server image is pinned by
 [`polyglot/qualified-artifact-tuple.json`](../polyglot/qualified-artifact-tuple.json).
 
 ## The scenario
