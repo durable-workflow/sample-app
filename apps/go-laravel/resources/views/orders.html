@@ -33,7 +33,7 @@
 
   <script>
     const list = document.getElementById("orders");
-    const final = new Set(["completed", "rejected", "expired"]);
+    const final = new Set(["completed", "rejected", "expired", "payment_failed", "cancelled"]);
 
     async function call(method, path, body) {
       const response = await fetch(path, {
@@ -62,11 +62,14 @@
       });
       const row = document.createElement("li");
       row.innerHTML = `<code></code><span class="stage">placed</span><code class="ids"></code>
-        <button hidden data-approved="true">Approve</button><button hidden data-approved="false">Reject</button>`;
+        <button hidden data-approved="true">Approve</button><button hidden data-approved="false">Reject</button>
+        <button hidden data-cancel>Cancel order</button>`;
       row.querySelector("code").textContent = order_id;
       row.querySelectorAll("button").forEach((button) =>
         button.addEventListener("click", async () => {
-          const answer = await call("POST", `/orders/${order_id}/approval`, { approved: button.dataset.approved === "true" });
+          const answer = "cancel" in button.dataset
+            ? await call("POST", `/orders/${order_id}/cancellation`)
+            : await call("POST", `/orders/${order_id}/approval`, { approved: button.dataset.approved === "true" });
           if (!answer.order_id) alert(answer.error || answer.message);
         }));
       list.prepend(row);

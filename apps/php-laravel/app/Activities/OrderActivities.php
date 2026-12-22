@@ -3,6 +3,7 @@
 namespace App\Activities;
 
 use DurableWorkflow\Attribute\Activity;
+use DurableWorkflow\Exception\ActivityFailure;
 use DurableWorkflow\Worker\ActivityContext;
 use Illuminate\Support\Str;
 
@@ -22,6 +23,11 @@ class OrderActivities
     #[Activity('orders.charge_payment')]
     public function chargePayment(ActivityContext $context, array $order): string
     {
+        if ($order['item'] === 'declined') {
+            // Trying again won't help, so the activity fails at the first attempt.
+            throw ActivityFailure::nonRetryable('PaymentDeclined', 'The card was declined.');
+        }
+
         return 'pay-'.Str::lower(Str::random(12));
     }
 

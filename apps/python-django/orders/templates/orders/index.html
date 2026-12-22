@@ -35,11 +35,12 @@
     <div id="decision" hidden>
       <button data-approved="true">Approve</button>
       <button data-approved="false">Reject</button>
+      <button data-cancel>Cancel order</button>
     </div>
   </section>
 
   <script>
-    const FINAL = new Set(["completed", "rejected", "expired"]);
+    const FINAL = new Set(["completed", "rejected", "expired", "payment_failed", "cancelled"]);
     let orderId = null;
     let timer = null;
 
@@ -82,9 +83,11 @@
     });
 
     document.getElementById("decision").addEventListener("click", async (event) => {
-      const approved = event.target.dataset.approved;
-      if (approved === undefined) return;
-      const answer = await send("POST", `/orders/${orderId}/approval`, { approved: approved === "true" });
+      const { approved, cancel } = event.target.dataset;
+      if (approved === undefined && cancel === undefined) return;
+      const answer = cancel === undefined
+        ? await send("POST", `/orders/${orderId}/approval`, { approved: approved === "true" })
+        : await send("POST", `/orders/${orderId}/cancellation`);
       if (!answer.order_id) alert(answer.error);
       refresh();
     });

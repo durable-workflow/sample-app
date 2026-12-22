@@ -2,6 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { ApplicationFailure } from '@durable-workflow/sdk';
 import { implementActivity } from '@durable-workflow/sdk/worker';
 
 import { chargePayment, releaseInventory, reserveInventory } from './workflow.ts';
@@ -15,6 +16,10 @@ export const activities = [
   implementActivity(chargePayment, async (_ctx, order) => {
     // A real payment API needs a key that stays the same when the activity is
     // retried, so it charges once: pass it ctx.activityExecutionId.
+    if (order.item === 'declined') {
+      // Trying again won't help, so the activity fails at the first attempt.
+      throw ApplicationFailure.nonRetryable('the card was declined', 'PaymentDeclined');
+    }
     const paymentId = `pay-${randomUUID()}`;
     console.log(`charged ${order.amount_cents} cents for order ${order.order_id}: ${paymentId}`);
     return paymentId;

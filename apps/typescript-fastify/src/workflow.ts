@@ -1,6 +1,13 @@
 // The order-approval workflow, its `status` query and `approval` signal.
 
-import { defineActivity, defineQuery, defineSignal, defineWorkflow } from '@durable-workflow/sdk/workflow';
+import {
+  ActivityFailure,
+  CancelledError,
+  defineActivity,
+  defineQuery,
+  defineSignal,
+  defineWorkflow,
+} from '@durable-workflow/sdk/workflow';
 
 /** Orders of $100 or more wait for a person to approve them. */
 const APPROVAL_THRESHOLD_CENTS = 10_000;
@@ -17,7 +24,7 @@ export interface Order {
 /** What the `status` query and the workflow result return. */
 export interface OrderView {
   order_id: string;
-  stage: 'reserving' | 'awaiting_approval' | 'charging' | 'completed' | 'rejected' | 'expired';
+  stage: 'reserving' | 'awaiting_approval' | 'charging' | 'completed' | 'rejected' | 'expired' | 'payment_failed' | 'cancelled';
   reservation_id: string | null;
   payment_id: string | null;
   app: string;
@@ -42,25 +49,41 @@ export const approveOrder = defineWorkflow(
     };
     ctx.setQueryHandler(status, () => view);
 
-    const reservationId = await ctx.activity(reserveInventory, order);
-    view.reservation_id = reservationId;
+    // The saga records how to undo each step once the step is done.
+    const saga = ctx.saga();
+    try {
+      const reservationId = await ctx.activity(reserveInventory, order);
+      view.reservation_id = reservationId;
+      saga.addCompensation(releaseInventory, reservationId);
 
-    if (order.amount_cents >= APPROVAL_THRESHOLD_CENTS) {
-      view.stage = 'awaiting_approval';
-      // Resolves with the signal's arguments, or with null when the durable
-      // timeout ends first.
-      const decision = await ctx.waitForSignal(approval, { timeout: order.approval_timeout_seconds });
-      if (decision?.[0]?.approved !== true) {
-        await ctx.activity(releaseInventory, reservationId);
-        view.stage = decision === null ? 'expired' : 'rejected';
+      if (order.amount_cents >= APPROVAL_THRESHOLD_CENTS) {
+        view.stage = 'awaiting_approval';
+        // Resolves with the signal's arguments, or with null when the durable
+        // timeout ends first.
+        const decision = await ctx.waitForSignal(approval, { timeout: order.approval_timeout_seconds });
+        if (decision?.[0]?.approved !== true) {
+          await ctx.activity(releaseInventory, reservationId);
+          view.stage = decision === null ? 'expired' : 'rejected';
+          return view;
+        }
+      }
+
+      view.stage = 'charging';
+      // The shield lets a started charge finish: a cancellation request that
+      // arrives now is too late, and the order completes.
+      view.payment_id = await ctx.cancellationShield(() => ctx.activity(chargePayment, order));
+      view.stage = 'completed';
+      return view;
+    } catch (failure) {
+      await saga.compensate(failure);
+      if (failure instanceof ActivityFailure && failure.activityType === chargePayment.name) {
+        view.stage = 'payment_failed';
         return view;
       }
+      // Rethrown after the cleanup, so the run closes as cancelled.
+      if (failure instanceof CancelledError) view.stage = 'cancelled';
+      throw failure;
     }
-
-    view.stage = 'charging';
-    view.payment_id = await ctx.activity(chargePayment, order);
-    view.stage = 'completed';
-    return view;
   },
   { signals: [approval], queries: [status] },
 );

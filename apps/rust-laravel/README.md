@@ -2,7 +2,7 @@
 
 A [Laravel for Rust](https://laravel.com/rust) 0.4 app that runs the shared
 order-approval scenario with the Durable Workflow Rust SDK,
-[`durable-workflow`](https://crates.io/crates/durable-workflow) 6.9.3, through
+[`durable-workflow`](https://crates.io/crates/durable-workflow) 6.9.4, through
 its Laravel integration,
 [`durable-workflow-laravel`](https://crates.io/crates/durable-workflow-laravel) 0.9.0.
 The integration's service provider builds the client and the worker from
@@ -33,10 +33,10 @@ together and rebuilds both when you edit the Rust code.
 1. [`src/workflows/order_approval.rs`](src/workflows/order_approval.rs): the
    `orders.approval` workflow, its `status` query and the approval window, a
    `next_signal` wait with a durable timeout, followed by the three
-   activities.
+   activities. A saga releases the inventory of a declined or cancelled order.
 2. [`src/http/handlers/orders.rs`](src/http/handlers/orders.rs): `store`
-   starts the workflow, `show` queries it or reads its result, and `approve`
-   sends the `approval` signal.
+   starts the workflow, `show` queries it or reads its result, `approve` sends
+   the `approval` signal, and `cancel` asks the workflow to cancel.
 3. [`src/app.rs`](src/app.rs): registers the service provider, which reads
    the shared settings below, and sets the app's port and default task queue.
 

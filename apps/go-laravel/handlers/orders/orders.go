@@ -84,10 +84,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var view durable.OrderView
-	if !description.Closed {
+	cancelled := description.Status == dw.RunStatusCancelled // a cancelled run has no result
+	if !description.Closed || cancelled {
 		view, err = client.Query(r, run, durable.Status, dw.Unit{})
 	}
-	if description.Closed || err != nil {
+	if (description.Closed && !cancelled) || err != nil {
 		// The run has closed, possibly just after Describe, so read its result.
 		ctx, cancel := context.WithTimeout(r, 10*time.Second)
 		defer cancel()
@@ -118,15 +119,34 @@ func Approve(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := client.Signal(r, run, durable.Approval, durable.Decision{Approved: *form.Approved}); err != nil {
-		var refusal *client.Error
-		if errors.As(err, &refusal) && refusal.StatusCode == http.StatusConflict {
-			return web.Abortf(http.StatusConflict, "order is already closed")
-		}
-		return web.Fail(err)
+		return closedOrFail(err)
 	}
 	return web.JSON(map[string]any{
 		"order_id": r.PathValue("order"), "approved": *form.Approved,
 	}).WithStatus(http.StatusAccepted)
+}
+
+// Cancel asks the order's workflow to cancel. The workflow receives the request
+// where it waits, and releases the inventory before it ends.
+func Cancel(r *web.Request) *web.Response {
+	run, err := selectWorkflow(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := run.RequestCancellation(r, client.CancellationOptions{}); err != nil {
+		return closedOrFail(err)
+	}
+	return web.JSON(map[string]string{"order_id": r.PathValue("order")}).WithStatus(http.StatusAccepted)
+}
+
+// closedOrFail is a 409 when the Server refused a request because the order's
+// run has closed.
+func closedOrFail(err error) *web.Response {
+	var refusal *client.Error
+	if errors.As(err, &refusal) && refusal.StatusCode == http.StatusConflict {
+		return web.Abortf(http.StatusConflict, "order is already closed")
+	}
+	return web.Fail(err)
 }
 
 // selectWorkflow finds the order in the route, then its workflow's current

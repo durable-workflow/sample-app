@@ -2,7 +2,7 @@
 
 A [Django](https://www.djangoproject.com) 5.2 project that runs the shared
 order-approval scenario with the Durable Workflow Python SDK,
-[`durable-workflow`](https://pypi.org/project/durable-workflow/) 2.56.5.
+[`durable-workflow`](https://pypi.org/project/durable-workflow/) 2.57.0.
 Django serves the page and the JSON endpoints; a management command runs the
 worker. Orders live in their workflows, so there is no database.
 
@@ -22,11 +22,12 @@ runs `manage.py runserver` and `manage.py run_worker` together.
 
 1. [`orders/workflows.py`](orders/workflows.py): the `orders.approval`
    workflow, its `approval` signal, its `status` query and the approval
-   window, a condition wait with a durable timeout.
+   window, a condition wait with a durable timeout. A saga releases the
+   inventory of a declined or cancelled order.
 2. [`orders/activities.py`](orders/activities.py): reserve, charge and release.
 3. [`orders/views.py`](orders/views.py): `place_order` starts the workflow,
-   `order_detail` queries it or reads its result, and `decide_approval`
-   signals it.
+   `order_detail` queries it or reads its result, `decide_approval` signals
+   it, and `cancel_order` asks it to cancel.
 4. [`orders/management/commands/run_worker.py`](orders/management/commands/run_worker.py):
    the worker process.
 

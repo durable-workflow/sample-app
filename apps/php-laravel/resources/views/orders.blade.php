@@ -34,6 +34,7 @@
         <div id="decision" hidden>
             <button data-approved="true">Approve</button>
             <button data-approved="false">Reject</button>
+            <button data-cancel>Cancel order</button>
         </div>
     </section>
 
@@ -52,7 +53,7 @@
             document.getElementById('ids').textContent =
                 `reservation ${order.reservation_id ?? '–'} · payment ${order.payment_id ?? '–'}`;
             document.getElementById('decision').hidden = order.stage !== 'awaiting_approval';
-            if (['completed', 'rejected', 'expired'].includes(order.stage)) clearInterval(timer);
+            if (['completed', 'rejected', 'expired', 'payment_failed', 'cancelled'].includes(order.stage)) clearInterval(timer);
         }
 
         document.getElementById('place').addEventListener('submit', async (event) => {
@@ -72,8 +73,11 @@
         });
 
         document.getElementById('decision').addEventListener('click', async (event) => {
-            if (!event.target.dataset.approved) return;
-            const answer = await json('POST', `/orders/${orderId}/approval`, { approved: event.target.dataset.approved === 'true' });
+            const { approved, cancel } = event.target.dataset;
+            if (approved === undefined && cancel === undefined) return;
+            const answer = cancel === undefined
+                ? await json('POST', `/orders/${orderId}/approval`, { approved: approved === 'true' })
+                : await json('POST', `/orders/${orderId}/cancellation`);
             if (!answer.order_id) alert(answer.message);
             refresh();
         });

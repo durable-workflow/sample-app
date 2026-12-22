@@ -24,8 +24,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build()?;
 
     // Short long-polls let the worker stop within a few seconds of SIGTERM.
-    let mut worker =
-        Worker::new(client.clone(), &config.task_queue).poll_timeout(Duration::from_secs(5));
+    // Cooperative cancellation delivers a cancellation request to the workflow,
+    // so it can clean up.
+    let mut worker = Worker::new(client.clone(), &config.task_queue)
+        .poll_timeout(Duration::from_secs(5))
+        .cooperative_cancellation(true);
     workflow::register(&mut worker)?;
 
     // Ctrl+C or SIGTERM stops the server and the worker together.

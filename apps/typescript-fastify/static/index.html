@@ -62,9 +62,9 @@
       }
     });
 
-    async function decide(orderId, approved) {
+    async function act(orderId, action, body) {
       try {
-        await send('POST', `/orders/${orderId}/approval`, { approved });
+        await send('POST', `/orders/${orderId}/${action}`, body);
       } catch (error) {
         alert(error.message);
       }
@@ -80,10 +80,14 @@
         }
         const actions = row.insertCell();
         if (order.stage === 'awaiting_approval') {
-          for (const [label, approved] of [['Approve', true], ['Reject', false]]) {
+          for (const [label, action, body] of [
+            ['Approve', 'approval', { approved: true }],
+            ['Reject', 'approval', { approved: false }],
+            ['Cancel order', 'cancellation'],
+          ]) {
             const button = document.createElement('button');
             button.textContent = label;
-            button.onclick = () => decide(order.order_id, approved);
+            button.onclick = () => act(order.order_id, action, body);
             actions.append(button, ' ');
           }
         }
@@ -93,7 +97,7 @@
 
     async function refresh() {
       for (const [index, order] of orders.entries()) {
-        if (['completed', 'rejected', 'expired'].includes(order.stage)) continue;
+        if (['completed', 'rejected', 'expired', 'payment_failed', 'cancelled'].includes(order.stage)) continue;
         try {
           orders[index] = await send('GET', `/orders/${order.order_id}`);
         } catch (error) {

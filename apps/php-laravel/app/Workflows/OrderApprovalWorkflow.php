@@ -6,7 +6,9 @@ use DurableWorkflow\Attribute\Query;
 use DurableWorkflow\Attribute\Signal;
 use DurableWorkflow\Attribute\Workflow;
 use DurableWorkflow\Codec\AvroPayloadCodec;
+use DurableWorkflow\Exception\ActivityFailed;
 use DurableWorkflow\Worker\QueryContext;
+use DurableWorkflow\Worker\Saga;
 use DurableWorkflow\Worker\WorkflowContext;
 use Illuminate\Support\Str;
 
@@ -24,8 +26,30 @@ class OrderApprovalWorkflow
     #[Workflow('orders.approval')]
     public function run(WorkflowContext $context, array $order): array
     {
-        $reservationId = $context->activity('orders.reserve_inventory', [$order], self::ACTIVITY_OPTIONS);
+        // The saga records how to undo each step once the step is done. run()
+        // undoes the finished steps when a later one fails or a cancellation
+        // request arrives, then rethrows; a cancelled run closes as cancelled.
+        $reservationId = null;
 
+        try {
+            return $context->saga()->run(function (Saga $saga) use ($context, $order, &$reservationId): array {
+                $reservationId = $context->activity('orders.reserve_inventory', [$order], self::ACTIVITY_OPTIONS);
+                $saga->addCompensation('orders.release_inventory', [$reservationId], self::ACTIVITY_OPTIONS);
+
+                return $this->charge($context, $order, $reservationId);
+            });
+        } catch (ActivityFailed $failure) {
+            if ($failure->activityType !== 'orders.charge_payment') {
+                throw $failure;
+            }
+
+            return self::view($order['order_id'], 'payment_failed', $reservationId);
+        }
+    }
+
+    /** Charges the order, once a person has approved it if that's needed. */
+    private function charge(WorkflowContext $context, array $order, string $reservationId): array
+    {
         if ($order['amount_cents'] >= 10000) {
             // Wait for the first approval signal. The timeout is a durable timer:
             // it survives worker restarts and still fires on time.
@@ -44,7 +68,11 @@ class OrderApprovalWorkflow
             }
         }
 
-        $paymentId = $context->activity('orders.charge_payment', [$order], self::ACTIVITY_OPTIONS);
+        // The shield lets a started charge finish: a cancellation request that
+        // arrives now is too late, and the order completes.
+        $paymentId = $context->cancellationShield(
+            fn () => $context->activity('orders.charge_payment', [$order], self::ACTIVITY_OPTIONS),
+        );
 
         return self::view($order['order_id'], 'completed', $reservationId, $paymentId);
     }
@@ -79,7 +107,9 @@ class OrderApprovalWorkflow
                 ['ConditionWaitOpened', null] => 'awaiting_approval',
                 ['TimerFired', null] => 'expired', // the approval window closed
                 ['ActivityScheduled', 'orders.charge_payment'] => 'charging',
-                ['ActivityScheduled', 'orders.release_inventory'] => $stage === 'expired' ? 'expired' : 'rejected',
+                ['ActivityFailed', 'orders.charge_payment'] => 'payment_failed',
+                ['CooperativeCancellationDelivered', null] => 'cancelled',
+                ['ActivityScheduled', 'orders.release_inventory'] => $stage === 'awaiting_approval' ? 'rejected' : $stage,
                 default => $stage,
             };
         }

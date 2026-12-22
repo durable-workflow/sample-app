@@ -40,6 +40,7 @@ func serve(ctx context.Context, cfg config) error {
 	mux.HandleFunc("POST /orders", s.placeOrder)
 	mux.HandleFunc("GET /orders/{id}", s.showOrder)
 	mux.HandleFunc("POST /orders/{id}/approval", s.decide)
+	mux.HandleFunc("POST /orders/{id}/cancellation", s.cancel)
 
 	httpServer := &http.Server{Addr: ":" + cfg.port, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
@@ -95,7 +96,7 @@ func (s *server) placeOrder(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// showOrder answers with the status query while the workflow runs and with
+// showOrder answers with the status query while the workflow runs, and with
 // its result once it has closed.
 func (s *server) showOrder(w http.ResponseWriter, r *http.Request) {
 	run, ok := s.order(w, r)
@@ -108,10 +109,11 @@ func (s *server) showOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var view OrderView
-	if !description.Closed {
+	cancelled := description.Status == dw.RunStatusCancelled // a cancelled run has no result
+	if !description.Closed || cancelled {
 		view, err = client.Query(r.Context(), run, status, dw.Unit{})
 	}
-	if description.Closed || err != nil {
+	if (description.Closed && !cancelled) || err != nil {
 		// The run has closed, possibly just after Describe, so read its result.
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
@@ -138,15 +140,24 @@ func (s *server) decide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := client.Signal(r.Context(), run, approval, Decision{Approved: *decision.Approved}); err != nil {
-		var refusal *client.Error
-		if errors.As(err, &refusal) && refusal.StatusCode == http.StatusConflict {
-			writeJSON(w, http.StatusConflict, map[string]string{"error": "order is already closed"})
-			return
-		}
-		serverError(w, err)
+		closedOrServerError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"order_id": r.PathValue("id"), "approved": *decision.Approved})
+}
+
+// cancel asks an order's workflow to cancel. The workflow receives the request
+// where it waits, and releases the inventory before it ends.
+func (s *server) cancel(w http.ResponseWriter, r *http.Request) {
+	run, ok := s.order(w, r)
+	if !ok {
+		return
+	}
+	if _, err := run.RequestCancellation(r.Context(), client.CancellationOptions{}); err != nil {
+		closedOrServerError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"order_id": r.PathValue("id")})
 }
 
 // order finds the workflow for the order in the request path by its workflow
@@ -170,6 +181,17 @@ func writeJSON(w http.ResponseWriter, code int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	json.NewEncoder(w).Encode(body)
+}
+
+// closedOrServerError answers 409 when the Server refused a request because the
+// order's run has closed.
+func closedOrServerError(w http.ResponseWriter, err error) {
+	var refusal *client.Error
+	if errors.As(err, &refusal) && refusal.StatusCode == http.StatusConflict {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "order is already closed"})
+		return
+	}
+	serverError(w, err)
 }
 
 func serverError(w http.ResponseWriter, err error) {

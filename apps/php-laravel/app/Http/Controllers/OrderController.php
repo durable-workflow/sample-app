@@ -43,8 +43,10 @@ class OrderController extends Controller
     {
         $workflow = $this->workflows->handle(OrderApprovalWorkflow::class, "order-{$orderId}");
 
-        // A running order answers the status query; a closed one returns its result.
-        $order = $workflow->describe()->isTerminal ? $workflow->result() : $workflow->query('status');
+        // A running order answers the status query; a closed one returns its
+        // result. A cancelled one has no result, and still answers the query.
+        $run = $workflow->describe();
+        $order = $run->isTerminal && $run->status !== 'cancelled' ? $workflow->result() : $workflow->query('status');
 
         return response()->json($order);
     }
@@ -57,5 +59,16 @@ class OrderController extends Controller
             ->signal('approval', [['approved' => $approved]]);
 
         return response()->json(['order_id' => $orderId, 'approved' => $approved], 202);
+    }
+
+    /**
+     * The workflow receives the request where it waits, and releases the
+     * inventory before it ends.
+     */
+    public function cancel(string $orderId): JsonResponse
+    {
+        $this->workflows->handle(OrderApprovalWorkflow::class, "order-{$orderId}")->requestCancellation();
+
+        return response()->json(['order_id' => $orderId], 202);
     }
 }

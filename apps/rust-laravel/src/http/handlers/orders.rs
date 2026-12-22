@@ -1,4 +1,4 @@
-use durable_workflow_laravel::durable_workflow::{self, Uuid};
+use durable_workflow_laravel::durable_workflow::{self, CooperativeCancellationOptions, Uuid};
 use durable_workflow_laravel::{DurableWorkflow, StartOptions};
 use laravel::config::Section;
 use laravel::prelude::*;
@@ -46,7 +46,8 @@ pub async fn store(
     ))
 }
 
-/// The `status` query while the order runs, the workflow result once it has closed.
+/// The `status` query while the order runs, the workflow result once it has closed. A cancelled run
+/// has no result, and the query still answers for it.
 pub async fn show(
     workflows: Inject<DurableWorkflow>,
     Params(order_id): Params<String>,
@@ -54,7 +55,7 @@ pub async fn show(
     let workflow = workflows.workflow(workflow_id(&order_id));
     let handle = workflow.handle().expect("the facade is backed by a Server");
     let description = handle.describe().await.map_err(refusal_or)?;
-    if description.is_terminal() {
+    if description.is_terminal() && description.status.as_deref() != Some("cancelled") {
         let result = description
             .output
             .ok_or_else(|| laravel::abort_with(502, format!("order {order_id} ended {:?}", description.status)))?;
@@ -91,6 +92,22 @@ pub async fn approve(
         StatusCode::ACCEPTED,
         Json(json!({ "order_id": order_id, "approved": decision.approved })),
     ))
+}
+
+/// Ask the workflow to cancel. It receives the request where it waits, and releases the inventory
+/// before it ends.
+pub async fn cancel(
+    workflows: Inject<DurableWorkflow>,
+    Params(order_id): Params<String>,
+) -> laravel::Result<(StatusCode, Json<Value>)> {
+    let workflow = workflows.workflow(workflow_id(&order_id));
+    let handle = workflow.handle().expect("the facade is backed by a Server");
+    handle
+        .request_cancellation(CooperativeCancellationOptions::new())
+        .await
+        .map_err(refusal_or)?;
+
+    Ok((StatusCode::ACCEPTED, Json(json!({ "order_id": order_id }))))
 }
 
 fn workflow_id(order_id: &str) -> String {

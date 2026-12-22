@@ -28,7 +28,8 @@ rebuilds both when a Go file changes. Ctrl+C or `SIGTERM` stops both.
 
 1. [`durable/orders.go`](durable/orders.go): the `orders.approval` workflow,
    its `approval` signal and `status` query. The approval window is a durable
-   condition wait with a timeout.
+   condition wait with a timeout, and a saga releases the inventory of a
+   declined or cancelled order.
 2. [`durable/activities.go`](durable/activities.go): reserve inventory, charge
    payment and release inventory.
 3. [`durable/durable.go`](durable/durable.go): `Register`, which
@@ -36,7 +37,8 @@ rebuilds both when a Go file changes. Ctrl+C or `SIGTERM` stops both.
 4. [`handlers/orders/orders.go`](handlers/orders/orders.go) and
    [`routes/api.go`](routes/api.go): `POST /orders` starts the workflow with
    `dwlaravel.Start` and saves the order, `POST /orders/{order}/approval` sends
-   the signal, and `GET /orders/{order}` runs the query, or reads the result
+   the signal, `POST /orders/{order}/cancellation` asks the workflow to cancel,
+   and `GET /orders/{order}` runs the query, or reads the result
    once the workflow has closed.
 
 [`models/order.go`](models/order.go) saves each order with its workflow ID.

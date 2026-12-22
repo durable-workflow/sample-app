@@ -42,6 +42,8 @@ const (
 	stageCompleted        = "completed"
 	stageRejected         = "rejected"
 	stageExpired          = "expired"
+	stagePaymentFailed    = "payment_failed"
+	stageCancelled        = "cancelled"
 )
 
 // The names the Server knows the workflow, its activities, the approval
@@ -70,11 +72,18 @@ func approveOrder(ctx workflow.Context, order Order) (OrderView, error) {
 	state := &orderState{view: OrderView{OrderID: order.OrderID, Stage: stageReserving, App: app}}
 	ctx = workflow.WithValue(ctx, stateKey{}, state)
 
+	// The saga records how to undo each step once the step is done.
+	saga := workflow.NewSaga(workflow.SagaOptions{})
+
 	reservationID, err := workflow.CallActivity(ctx, reserveInventory, order)
 	if err != nil {
-		return OrderView{}, err
+		return OrderView{}, state.cancel(ctx, saga, err)
 	}
 	state.view.ReservationID = &reservationID
+	saga.AddCompensation("release-inventory", func(ctx workflow.Context) error {
+		_, err := workflow.CallActivity(ctx, releaseInventory, Reservation{ReservationID: reservationID})
+		return err
+	})
 
 	if order.AmountCents >= approvalThresholdCents {
 		state.view.Stage = stageAwaitingApproval
@@ -86,10 +95,10 @@ func approveOrder(ctx workflow.Context, order Order) (OrderView, error) {
 			Timeout:  time.Duration(order.ApprovalTimeoutSeconds) * time.Second,
 		}, func() bool { return state.decision != nil })
 		if err != nil {
-			return OrderView{}, err
+			return OrderView{}, state.cancel(ctx, saga, err)
 		}
 		if !decided || !state.decision.Approved {
-			if _, err := workflow.CallActivity(ctx, releaseInventory, Reservation{ReservationID: reservationID}); err != nil {
+			if err := saga.Compensate(ctx, nil); err != nil {
 				return OrderView{}, err
 			}
 			state.view.Stage = stageRejected
@@ -102,12 +111,32 @@ func approveOrder(ctx workflow.Context, order Order) (OrderView, error) {
 
 	state.view.Stage = stageCharging
 	paymentID, err := workflow.CallActivity(ctx, chargePayment, order)
+	var declined *dw.ActivityError
+	if errors.As(err, &declined) {
+		if err := saga.Compensate(ctx, nil); err != nil {
+			return OrderView{}, err
+		}
+		state.view.Stage = stagePaymentFailed
+		return state.view, nil
+	}
 	if err != nil {
-		return OrderView{}, err
+		// A request that arrives during the charge can leave a payment behind. A
+		// real app looks it up by its idempotency key here and refunds it.
+		return OrderView{}, state.cancel(ctx, saga, err)
 	}
 	state.view.PaymentID = &paymentID
 	state.view.Stage = stageCompleted
 	return state.view, nil
+}
+
+// cancel undoes the finished steps when err is a cancellation request, and
+// returns the error the workflow ends with. The run then closes as cancelled.
+func (state *orderState) cancel(ctx workflow.Context, saga *workflow.Saga, err error) error {
+	err = saga.Compensate(ctx, err)
+	if _, cancelled := err.(*workflow.CancellationError); cancelled {
+		state.view.Stage = stageCancelled
+	}
+	return err
 }
 
 // register adds the workflow, its signal and query, and the activities to a

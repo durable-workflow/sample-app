@@ -2,7 +2,7 @@
 
 An [axum](https://github.com/tokio-rs/axum) 0.8 app on Tokio that runs the
 shared order-approval scenario with the Durable Workflow Rust SDK,
-[`durable-workflow`](https://crates.io/crates/durable-workflow) 6.9.3.
+[`durable-workflow`](https://crates.io/crates/durable-workflow) 6.9.4.
 One binary serves the page and the JSON endpoints and runs the worker in the
 same process. Orders live in their workflows, so there is no database.
 
@@ -22,10 +22,11 @@ and the worker together.
 
 1. [`src/workflow.rs`](src/workflow.rs): the `orders.approval` workflow, its
    `status` query and the approval window, a `next_signal` wait with a
-   durable timeout, followed by the three activities.
+   durable timeout, followed by the three activities. A saga releases the
+   inventory of a declined or cancelled order.
 2. [`src/routes.rs`](src/routes.rs): `place_order` starts the workflow,
-   `show_order` queries it or reads its result, and `decide` sends the
-   `approval` signal.
+   `show_order` queries it or reads its result, `decide` sends the
+   `approval` signal, and `cancel` asks the workflow to cancel.
 3. [`src/main.rs`](src/main.rs): builds the client, registers the worker and
    runs it beside the axum server.
 
