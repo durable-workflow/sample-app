@@ -9,8 +9,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
- * Each order is one workflow run with the ID order-{order_id}. A Server 404
- * for that ID becomes a 404 response; see bootstrap/app.php.
+ * Each order is one workflow run with the ID order-{order_id}. The
+ * Server's 404 and 409 for that ID become the response; see bootstrap/app.php.
  */
 class OrderController extends Controller
 {

@@ -63,7 +63,11 @@
     });
 
     async function decide(orderId, approved) {
-      await send('POST', `/orders/${orderId}/approval`, { approved });
+      try {
+        await send('POST', `/orders/${orderId}/approval`, { approved });
+      } catch (error) {
+        alert(error.message);
+      }
     }
 
     function render() {

@@ -65,8 +65,10 @@
         <button hidden data-approved="true">Approve</button><button hidden data-approved="false">Reject</button>`;
       row.querySelector("code").textContent = order_id;
       row.querySelectorAll("button").forEach((button) =>
-        button.addEventListener("click", () =>
-          call("POST", `/orders/${order_id}/approval`, { approved: button.dataset.approved === "true" })));
+        button.addEventListener("click", async () => {
+          const answer = await call("POST", `/orders/${order_id}/approval`, { approved: button.dataset.approved === "true" });
+          if (!answer.order_id) alert(answer.error || answer.message);
+        }));
       list.prepend(row);
       watch(order_id, row);
     });

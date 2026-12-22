@@ -12,7 +12,8 @@ import { approveOrder } from './workflow.ts';
 
 const connection = { endpoint: config.serverUrl, token: config.authToken, namespace: config.namespace };
 
-const app = Fastify();
+// Fastify would turn "false" or null into a boolean before it checks the schema.
+const app = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
 await app.register(routes, { client: new Client(connection) });
 
 const worker = new Worker({

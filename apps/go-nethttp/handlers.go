@@ -138,6 +138,11 @@ func (s *server) decide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := client.Signal(r.Context(), run, approval, Decision{Approved: *decision.Approved}); err != nil {
+		var refusal *client.Error
+		if errors.As(err, &refusal) && refusal.StatusCode == http.StatusConflict {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "order is already closed"})
+			return
+		}
 		serverError(w, err)
 		return
 	}

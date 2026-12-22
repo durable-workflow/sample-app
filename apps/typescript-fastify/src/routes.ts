@@ -31,9 +31,9 @@ export async function routes(app: FastifyInstance, { client }: { client: Client 
 
   app.setErrorHandler<Error & { statusCode?: number }>((error, _request, reply) => {
     if (error instanceof ServerError) {
-      return error.status === 404
-        ? reply.code(404).send({ message: 'order not found' })
-        : reply.code(502).send({ message: error.message });
+      if (error.status === 404) return reply.code(404).send({ message: 'order not found' });
+      if (error.status === 409) return reply.code(409).send({ message: 'order is already closed' });
+      return reply.code(502).send({ message: error.message });
     }
     // Fastify answers 400 for a body that isn't JSON or doesn't match its schema.
     const code = error.statusCode === 400 ? 422 : (error.statusCode ?? 500);
