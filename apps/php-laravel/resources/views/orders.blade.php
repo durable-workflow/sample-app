@@ -73,7 +73,8 @@
 
         document.getElementById('decision').addEventListener('click', async (event) => {
             if (!event.target.dataset.approved) return;
-            await json('POST', `/orders/${orderId}/approval`, { approved: event.target.dataset.approved === 'true' });
+            const answer = await json('POST', `/orders/${orderId}/approval`, { approved: event.target.dataset.approved === 'true' });
+            if (!answer.order_id) alert(answer.message);
             refresh();
         });
     </script>

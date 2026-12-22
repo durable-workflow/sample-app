@@ -122,6 +122,7 @@ fn workflow_id(order_id: &str) -> String {
 
 pub enum AppError {
     NotFound,
+    Closed,
     Invalid(String),
     Failed(String),
 }
@@ -130,6 +131,7 @@ impl From<Error> for AppError {
     fn from(error: Error) -> Self {
         match error {
             Error::Http { status, .. } if status.as_u16() == 404 => Self::NotFound,
+            Error::Http { status, .. } if status.as_u16() == 409 => Self::Closed,
             Error::QueryFailed(failure) if failure.status == 404 => Self::NotFound,
             error => Self::Failed(error.to_string()),
         }
@@ -140,6 +142,7 @@ impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let (status, message) = match self {
             Self::NotFound => (StatusCode::NOT_FOUND, "order not found".to_owned()),
+            Self::Closed => (StatusCode::CONFLICT, "order is already closed".to_owned()),
             Self::Invalid(message) => (StatusCode::UNPROCESSABLE_ENTITY, message),
             Self::Failed(message) => (StatusCode::BAD_GATEWAY, message),
         };

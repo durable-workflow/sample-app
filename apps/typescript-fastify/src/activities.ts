@@ -13,6 +13,8 @@ export const activities = [
     return reservationId;
   }),
   implementActivity(chargePayment, async (_ctx, order) => {
+    // A real payment API needs a key that stays the same when the activity is
+    // retried, so it charges once: pass it ctx.activityExecutionId.
     const paymentId = `pay-${randomUUID()}`;
     console.log(`charged ${order.amount_cents} cents for order ${order.order_id}: ${paymentId}`);
     return paymentId;

@@ -138,6 +138,13 @@ def run(base: str, app: str, approval_timeout: float) -> None:
     status, _ = request(base, "POST", "/orders", {"item": "", "quantity": 0, "amount_cents": -1})
     expect(status == 422, f"invalid order input returned {status}, expected 422")
 
+    path = f"/orders/{expired}/approval"
+    status, body = request(base, "POST", path, {"approved": True})
+    expect(status == 409, f"approving a closed order returned {status}, expected 409: {body}")
+    for undecided in ({}, {"approved": None}):
+        status, _ = request(base, "POST", path, undecided)
+        expect(status == 422, f"the approval {undecided} returned {status}, expected 422")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
