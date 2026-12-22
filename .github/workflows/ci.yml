@@ -34,6 +34,10 @@ jobs:
   rust-laravel:
     name: rust-laravel
     uses: ./.github/workflows/app-rust-laravel.yml # local
+  # The worker without an SDK in scaffold/.
+  scaffold:
+    name: scaffold
+    uses: ./.github/workflows/scaffold.yml # local
 
   action-policy:
     name: Central action policy preflight
@@ -79,7 +83,7 @@ jobs:
   target-branch-qualification:
     name: Target branch qualification
     if: always()
-    needs: [go-laravel, go-nethttp, php-laravel, python-django, rust-axum, rust-laravel, action-policy, repository-tests]
+    needs: [go-laravel, go-nethttp, php-laravel, python-django, rust-axum, rust-laravel, scaffold, action-policy, repository-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

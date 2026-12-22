@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Starts orders with client.sh against running workers and checks how they end.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+fail() { printf 'FAIL scaffold: %s\n' "$*" >&2; exit 1; }
+
+start() { # order-id amount-cents
+  ./client.sh start "order-$1" "$(jq -nc --arg id "$1" --argjson amount "$2" \
+    '[{order_id: $id, item: "lamp", quantity: 2, amount_cents: $amount}]')"
+}
+
+small="small-$(date +%s)-$$"
+start "$small" 2500
+view=$(timeout 90 ./client.sh result "order-$small") || fail "the small order did not complete"
+jq -e --arg id "$small" '. == {order_id: $id, stage: "completed", reservation_id: ("res-" + $id),
+  payment_id: ("pay-" + $id), app: "scaffold"}' <<<"$view" >/dev/null || fail "unexpected result: $view"
+printf 'small order completed: %s\n' "$small"
+
+large="large-$(date +%s)-$$"
+start "$large" 25000
+if message=$(timeout 90 ./client.sh result "order-$large" 2>&1); then
+  fail "an order that needs approval completed: $message"
+fi
+[[ "$message" == *"needs approval"* ]] || fail "unexpected failure: $message"
+printf 'large order refused: %s\n' "$large"
+
+echo 'PASS scaffold'

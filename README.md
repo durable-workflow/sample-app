@@ -47,6 +47,20 @@ and add `/waterline/` to its address. Sign in with the Server token, which is
 `dev-token` here. Choose "Read only for this session" to look around without
 being able to change anything.
 
+## A worker without an SDK
+
+A worker can be written in any language that can speak HTTP.
+[`scaffold/`](scaffold) shows one in bash, curl and jq, made with `dw scaffold`.
+It runs the part of the order scenario that needs no approval.
+
+```bash
+scripts/dev scaffold          # the Server, then the bash workers
+scripts/dev test scaffold     # place two orders and check how they end
+```
+
+See [Workers and clients without an SDK](https://durable-workflow.com/docs/polyglot/cli-reference/#scaffold)
+in the documentation.
+
 ## Use your own Server
 
 `scripts/dev` starts a Server with Docker Compose only when none answers at

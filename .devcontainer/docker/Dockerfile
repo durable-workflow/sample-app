@@ -206,8 +206,9 @@ RUN set -eux; \
 
 COPY polyglot/qualified-artifact-tuple.json /usr/local/share/sample-app/qualified-artifact-tuple.json
 
-# npm with its patched bundled undici, the dw CLI from the qualified tuple, and
-# the Laravel CLI that go-laravel's bin/dev runs.
+# npm with its patched bundled undici, the dw CLI from the qualified tuple, the
+# Laravel CLI that go-laravel's bin/dev runs, and jq for scaffold/, which needs
+# 1.7 or later; bookworm has 1.6.
 RUN set -eux; \
     php /usr/local/share/sample-app/verify-php-trust.php "$(command -v composer)"; \
     node /usr/local/share/sample-app/verify-node-trust.mjs; \
@@ -221,10 +222,13 @@ RUN set -eux; \
     rm /tmp/dw-install.sh; \
     dw --version; \
     laravel_cli_version=0.5.2; \
+    jq_version=1.8.2; \
     case "$(dpkg --print-architecture)" in \
-        amd64) laravel_cli_target=x86_64-unknown-linux-gnu; laravel_cli_sha256=837225f490ed5ae5e698a753eaa761b29e500c4e718c97bfab1ba0fda6dd281e ;; \
-        arm64) laravel_cli_target=aarch64-unknown-linux-gnu; laravel_cli_sha256=94e863999443460668774ad24303520bab859eb87a9f3d14a5e433cbc171e8f1 ;; \
-        *) echo 'Unsupported Laravel CLI architecture' >&2; exit 1 ;; \
+        amd64) laravel_cli_target=x86_64-unknown-linux-gnu; laravel_cli_sha256=837225f490ed5ae5e698a753eaa761b29e500c4e718c97bfab1ba0fda6dd281e; \
+            jq_target=linux-amd64; jq_sha256=b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f ;; \
+        arm64) laravel_cli_target=aarch64-unknown-linux-gnu; laravel_cli_sha256=94e863999443460668774ad24303520bab859eb87a9f3d14a5e433cbc171e8f1; \
+            jq_target=linux-arm64; jq_sha256=8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309 ;; \
+        *) echo 'Unsupported Laravel CLI or jq architecture' >&2; exit 1 ;; \
     esac; \
     curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL \
         "https://github.com/laravel/cli-releases/releases/download/v${laravel_cli_version}/laravel-cli-${laravel_cli_target}.tar.xz" \
@@ -234,7 +238,12 @@ RUN set -eux; \
     tar --extract --xz --file=/tmp/laravel-cli.tar.xz --strip-components=1 --directory=/usr/local/lib/laravel-cli; \
     ln -s /usr/local/lib/laravel-cli/laravel /usr/local/bin/laravel; \
     rm /tmp/laravel-cli.tar.xz; \
-    laravel --version
+    laravel --version; \
+    curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL \
+        "https://github.com/jqlang/jq/releases/download/jq-${jq_version}/jq-${jq_target}" -o /usr/local/bin/jq; \
+    echo "${jq_sha256}  /usr/local/bin/jq" | sha256sum --check --strict -; \
+    chmod 0755 /usr/local/bin/jq; \
+    jq --version
 
 COPY .devcontainer/docker/verify-python-trust.py /usr/local/share/sample-app/verify-python-trust.py
 COPY docker/python /usr/local/share/sample-app/python

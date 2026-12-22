@@ -32,6 +32,13 @@ services:
       DW_WATERLINE_ENABLED: "true"
       # Browsers reach this Server over plain HTTP on localhost.
       DW_WATERLINE_COOKIE_SECURE: "false"
+      # The workers in scaffold/ exchange payloads as Avro JSON. SDKs don't need this.
+      DW_AVRO_JSON_ACTIVITY_ARGUMENTS_ENABLED: "true"
+      DW_AVRO_JSON_ACTIVITY_WORKER_INPUT_ENABLED: "true"
+      DW_AVRO_JSON_STRICT_ACTIVITY_WORKERS_ENABLED: "true"
+      DW_AVRO_JSON_WORKFLOW_WORKER_INPUT_ENABLED: "true"
+      DW_AVRO_JSON_WORKFLOW_TASK_RESPONSES_ENABLED: "true"
+      DW_AVRO_JSON_STRICT_WORKFLOW_WORKERS_ENABLED: "true"
     volumes:
       - server-database:/app/database
     # The native image has no curl; bash's /dev/tcp reads /api/ready.

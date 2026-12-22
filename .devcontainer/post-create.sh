@@ -31,7 +31,7 @@ run_step() {
 
 check_tools() {
     local tool
-    for tool in go php composer python3 cargo rustc node npm laravel dw docker; do
+    for tool in go php composer python3 cargo rustc node npm laravel jq dw docker; do
         command -v "$tool" >/dev/null || { printf 'Missing %s\n' "$tool" >&2; return 1; }
     done
     printf '%s\n' \

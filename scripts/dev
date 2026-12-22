@@ -5,6 +5,8 @@
 #   scripts/dev up                 start the shared Server, with Waterline
 #   scripts/dev <app>              start the Server, then that app and its worker
 #   scripts/dev test <app>         run the shared end-to-end scenario against an app
+#   scripts/dev scaffold           start the Server, then the workers in scaffold/
+#   scripts/dev test scaffold      check those workers
 #   scripts/dev down | reset       stop the Server (reset also deletes its data)
 #
 # A Server that already answers at DURABLE_WORKFLOW_SERVER_URL (default
@@ -27,7 +29,7 @@ apps=(
 )
 
 usage() {
-  sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -85,10 +87,14 @@ up() {
   fi
 }
 
-app_environment() { # app
+server_environment() {
   export DURABLE_WORKFLOW_SERVER_URL="${DURABLE_WORKFLOW_SERVER_URL:-http://localhost:${DURABLE_WORKFLOW_SERVER_PORT:-8080}}"
   export DURABLE_WORKFLOW_AUTH_TOKEN="${DURABLE_WORKFLOW_AUTH_TOKEN:-dev-token}"
   export DURABLE_WORKFLOW_NAMESPACE="${DURABLE_WORKFLOW_NAMESPACE:-default}"
+}
+
+app_environment() { # app
+  server_environment
   export DURABLE_WORKFLOW_TASK_QUEUE="${DURABLE_WORKFLOW_TASK_QUEUE:-orders-$1}"
   export PORT="${PORT:-$(app_field "$1" port)}"
 }
@@ -104,6 +110,14 @@ run_app() { # app
   exec bin/dev
 }
 
+# Starts "$directory/bin/dev" in the background and stops it when this script exits.
+start_in_background() { # directory
+  (cd "$1" && exec setsid bin/dev) &
+  # Global, not local: the EXIT trap runs after this function returns.
+  app_pid=$!
+  trap 'kill -TERM -- "-$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true' EXIT
+}
+
 test_app() { # app
   local directory status=0
   directory="$root/apps/$(app_field "$1" directory)"
@@ -111,13 +125,25 @@ test_app() { # app
   # A short approval window lets the scenario prove the expiry path quickly.
   export ORDER_APPROVAL_TIMEOUT_SECONDS="${ORDER_APPROVAL_TIMEOUT_SECONDS:-8}"
   up
-  (cd "$directory" && exec setsid bin/dev) &
-  # Global, not local: the EXIT trap runs after this function returns.
-  app_pid=$!
-  trap 'kill -TERM -- "-$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true' EXIT
+  start_in_background "$directory"
   python3 -I "$root/apps/e2e.py" "http://localhost:$PORT" \
     --app "$1" --approval-timeout "$ORDER_APPROVAL_TIMEOUT_SECONDS" || status=$?
   return "$status"
+}
+
+# scaffold/ has no web page, so it isn't one of the apps above.
+run_scaffold() {
+  server_environment
+  up
+  cd "$root/scaffold"
+  exec bin/dev
+}
+
+test_scaffold() {
+  server_environment
+  up
+  start_in_background "$root/scaffold"
+  "$root/scaffold/bin/test"
 }
 
 case "${1:-}" in
@@ -131,6 +157,10 @@ case "${1:-}" in
   up) up ;;
   down) resolve_images; "${compose[@]}" down --remove-orphans ;;
   reset) resolve_images; "${compose[@]}" down --volumes --remove-orphans ;;
-  test) [[ $# -eq 2 ]] || usage 2; test_app "$2" ;;
+  scaffold) [[ $# -eq 1 ]] || usage 2; run_scaffold ;;
+  test)
+    [[ $# -eq 2 ]] || usage 2
+    if [[ "$2" == scaffold ]]; then test_scaffold; else test_app "$2"; fi
+    ;;
   *) [[ $# -eq 1 ]] || usage 2; run_app "$1" ;;
 esac

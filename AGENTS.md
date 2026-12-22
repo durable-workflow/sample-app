@@ -22,6 +22,9 @@ the shared scenario in [`apps/README.md`](apps/README.md).
 - [`polyglot/qualified-artifact-tuple.json`](polyglot/qualified-artifact-tuple.json)
   pins the Server and CLI. When the Server changes, update its image in
   `.devcontainer/compose.yaml` too; `ci.yml` checks they match.
+- [`scaffold/`](scaffold) holds what `dw scaffold` writes. Edit only the
+  `handle()` functions there, and run `scripts/scaffold.py` after the tuple's
+  CLI moves. CI generates the scripts again and compares them.
 - In reader-facing text, list languages as Go, PHP, Python, Rust, TypeScript.
 - The Codespace image (`.devcontainer/docker/Dockerfile`) already has every
   toolchain. Do not install operating-system packages, run `rustup` or rebuild
