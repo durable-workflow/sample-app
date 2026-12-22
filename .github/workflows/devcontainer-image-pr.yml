@@ -16,6 +16,7 @@ on:
       - scripts/ci/devcontainer-identity.sh
       - scripts/ci/qualify-devcontainer-image.sh
       - scripts/dev
+      - scaffold/**
 
 permissions:
   contents: read

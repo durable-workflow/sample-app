@@ -51,6 +51,12 @@ class DevcontainerComposeTests(unittest.TestCase):
                 self.assertIn('DW_WATERLINE_ENABLED: "true"', source)
                 self.assertIn('DW_WATERLINE_COOKIE_SECURE: "false"', source)
 
+    def test_both_compose_files_configure_the_server_alike(self):
+        settings = [sorted(re.findall(r"^      (DW_(?!AUTH_TOKEN)\w+: .*)$", (ROOT / path).read_text(), re.MULTILINE))
+                    for path in (".devcontainer/compose.yaml", "apps/compose.yaml")]
+        self.assertEqual(*settings)
+        self.assertIn('DW_AVRO_JSON_STRICT_WORKFLOW_WORKERS_ENABLED: "true"', settings[0])
+
     def test_the_parser_sees_a_stale_pin(self):
         source = (ROOT / ".devcontainer/compose.yaml").read_text()
         stale = source.replace(self.tuple["serverImage"], "durableworkflow/server:3.0.0@sha256:" + "0" * 64)

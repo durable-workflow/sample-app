@@ -25,6 +25,7 @@ compose_version="$(docker compose version --short)"
 [[ "$(npm --version)" == "12.2.1+sample.1" ]]
 [[ "$(gosu --version)" == '1.20 (go1.27.5 on linux/'* ]]
 [[ "$(laravel --version)" == *0.5.2* ]]
+[[ "$(jq --version)" == "jq-1.8.2" ]]
 cli_version="${DURABLE_WORKFLOW_CLI_VERSION:-$(php -r '$tuple = json_decode(file_get_contents("/usr/local/share/sample-app/qualified-artifact-tuple.json"), true, flags: JSON_THROW_ON_ERROR); echo $tuple["artifacts"]["cli"];')}"
 [[ -n "$cli_version" ]]
 [[ "$(dw --version | awk '$1 == "dw" { print $2 }')" == "$cli_version" ]]
@@ -33,7 +34,7 @@ for extension in bcmath curl intl mbstring pcntl pdo_sqlite zip; do
     php --ri "$extension" >/dev/null
 done
 
-for executable in cargo cc composer curl docker dw git go laravel make node npm npx pkg-config python python3 rg rustc sg sqlite3 ssh sshd wait-for-devcontainer-identity; do
+for executable in cargo cc composer curl docker dw git go jq laravel make node npm npx pkg-config python python3 rg rustc sg sqlite3 ssh sshd wait-for-devcontainer-identity; do
     command -v "$executable" >/dev/null
 done
 
