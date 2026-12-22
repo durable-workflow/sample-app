@@ -16,5 +16,16 @@ dev=$!
 trap 'kill -TERM -- "-$dev" 2>/dev/null || true' TERM INT
 status=0
 wait "$dev" || status=$?
-while kill -0 -- "-$dev" 2>/dev/null; do sleep 0.2; done
+# nodemon can take the signal's effect on the server for a crash and start it again. Whatever
+# is left after 5 seconds gets the signal again each second, and is killed after 30.
+elapsed=0
+while kill -0 -- "-$dev" 2>/dev/null; do
+  sleep 0.2
+  elapsed=$((elapsed + 1))
+  if ((elapsed >= 150)); then
+    kill -KILL -- "-$dev" 2>/dev/null || true
+  elif ((elapsed >= 25 && elapsed % 5 == 0)); then
+    kill -TERM -- "-$dev" 2>/dev/null || true
+  fi
+done
 exit "$status"
