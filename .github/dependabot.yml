@@ -13,3 +13,6 @@ updates:
       actions-maintenance:
         patterns:
           - '*'
+    ignore:
+      # Our own actions move together with the central action policy.
+      - dependency-name: 'durable-workflow/.github*'
