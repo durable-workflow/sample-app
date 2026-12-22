@@ -59,9 +59,10 @@ describes every option, including `--lang=python`.
 [Avro JSON workers](https://durable-workflow.com/docs/polyglot/avro-json-workers/)
 explains the protocol for a worker in another language.
 
-The Server needs its `DW_AVRO_JSON_*` settings for these workers.
-[`apps/compose.yaml`](../apps/compose.yaml) and the Codespace turn them on. On
-your own Server, a script names any setting it misses.
+The Server needs its `DW_AVRO_JSON_*` settings for these workers and for
+`client.sh signal`. [`apps/compose.yaml`](../apps/compose.yaml) and the
+Codespace turn them on. On your own Server, a script names any setting it
+misses.
 
 After a change to the pinned `dw` version, run `scripts/scaffold.py`. It writes
 the scripts again and keeps each `handle()`.
