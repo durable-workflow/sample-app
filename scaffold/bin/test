@@ -5,24 +5,35 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 fail() { printf 'FAIL scaffold: %s\n' "$*" >&2; exit 1; }
 
-start() { # order-id amount-cents
-  ./client.sh start "order-$1" "$(jq -nc --arg id "$1" --argjson amount "$2" \
-    '[{order_id: $id, item: "lamp", quantity: 2, amount_cents: $amount}]')"
+start() { # order-id amount-cents approval-timeout-seconds
+  ./client.sh start "order-$1" "$(jq -nc --arg id "$1" --argjson amount "$2" --argjson timeout "$3" \
+    '[{order_id: $id, item: "lamp", quantity: 2, amount_cents: $amount, approval_timeout_seconds: $timeout}]')"
 }
 
-small="small-$(date +%s)-$$"
-start "$small" 2500
-view=$(timeout 90 ./client.sh result "order-$small") || fail "the small order did not complete"
-jq -e --arg id "$small" '. == {order_id: $id, stage: "completed", reservation_id: ("res-" + $id),
-  payment_id: ("pay-" + $id), app: "scaffold"}' <<<"$view" >/dev/null || fail "unexpected result: $view"
-printf 'small order completed: %s\n' "$small"
+check() { # order-id stage payment-id-as-json
+  local view
+  view=$(timeout 90 ./client.sh result "order-$1") || fail "order $1 did not complete"
+  jq -e --arg id "$1" --arg stage "$2" --argjson payment "$3" '. == {order_id: $id, stage: $stage,
+    reservation_id: ("res-" + $id), payment_id: $payment, app: "scaffold"}' <<<"$view" >/dev/null ||
+    fail "expected $2: $view"
+  printf '%s order: %s\n' "$2" "$1"
+}
 
-large="large-$(date +%s)-$$"
-start "$large" 25000
-if message=$(timeout 90 ./client.sh result "order-$large" 2>&1); then
-  fail "an order that needs approval completed: $message"
-fi
-[[ "$message" == *"needs approval"* ]] || fail "unexpected failure: $message"
-printf 'large order refused: %s\n' "$large"
+run="$(date +%s)-$$"
+
+start "small-$run" 2500 60
+check "small-$run" completed "\"pay-small-$run\""
+
+# A signal is kept until the workflow waits for it, so it can be sent at once.
+start "approved-$run" 25000 60
+./client.sh signal "order-approved-$run" approval '[{"approved": true}]'
+check "approved-$run" completed "\"pay-approved-$run\""
+
+start "rejected-$run" 25000 60
+./client.sh signal "order-rejected-$run" approval '[{"approved": false}]'
+check "rejected-$run" rejected null
+
+start "expired-$run" 25000 3
+check "expired-$run" expired null
 
 echo 'PASS scaffold'

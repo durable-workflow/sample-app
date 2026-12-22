@@ -46,12 +46,14 @@ do_task() {
     die "Can't read the arguments. The task is back in its queue."
   }
 
+  # Before the attempt counts, because Ctrl+C stops mktemp as well.
+  files=$(mktemp -d) || { persist POST "$path/release" <<<"$fence"; return; }
+
   # The attempt counts from here on. Never run handle() without this answer.
   persist POST "$path/admit" <<<"$fence"
-  [ "$status" = 200 ] || { log "Not started: $(problem)"; return; }
+  [ "$status" = 200 ] || { log "Not started: $(problem)"; rm -rf "$files"; return; }
   log "Started $(jq -r '"\(.activity_attempt_id), attempt \(.attempt_number)"' <<<"$answer")."
 
-  files=$(mktemp -d)
   # Ctrl+C stops the worker after the activity, not the activity.
   (set -e; trap '' INT TERM; handle "$arguments") >"$files/result" 2>"$files/errors" &
   running=$!

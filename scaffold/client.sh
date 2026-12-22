@@ -17,7 +17,7 @@
 # shellcheck disable=SC2016 # The $ signs in single quotes belong to jq.
 set -uo pipefail
 
-TYPE='orders.small_order'
+TYPE='orders.approval'
 QUEUE='orders-scaffold'
 
 # shellcheck source=avro_json.sh
