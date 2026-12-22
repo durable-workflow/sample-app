@@ -45,7 +45,7 @@ services:
       retries: 60
 
   waterline:
-    image: durableworkflow/waterline:2.25.11
+    image: durableworkflow/waterline:2.25.12
     network_mode: service:workspace
     restart: unless-stopped
     environment:
