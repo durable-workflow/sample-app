@@ -12,7 +12,12 @@
 # Needs Durable Workflow Server 3.74.0 or later, bash, curl, and jq 1.7 or later.
 # Set DURABLE_WORKFLOW_SERVER_URL, DURABLE_WORKFLOW_AUTH_TOKEN and
 # DURABLE_WORKFLOW_NAMESPACE to connect to a Server other than the local one.
-# That Server needs its Avro JSON settings on. This script names any it misses.
+# start and result work on any such Server. The other commands each need a setting,
+# which is off by default:
+#
+#   signal    DW_AVRO_JSON_SIGNAL_INPUT_ENABLED=true
+#   update    DW_AVRO_JSON_UPDATE_INPUT_ENABLED=true
+#   message   DW_AVRO_JSON_MESSAGE_STREAM_INPUT_ENABLED=true
 #
 # shellcheck disable=SC2016 # The $ signs in single quotes belong to jq.
 set -uo pipefail
@@ -48,7 +53,7 @@ send() {
     refused=$(problem)
     call GET /cluster/info </dev/null
     jq -e --arg capability "$2" '.capabilities | has($capability)' <<<"$answer" >/dev/null ||
-      die "$refused. The Server doesn't accept Avro JSON here. Start it with $3=true."
+      die "$refused. The Server doesn't accept Avro JSON here. Start it with $3=true.$instead"
     die "$refused"
   fi
   accepted "$6" "REQUEST_ID=$REQUEST_ID"
@@ -87,13 +92,15 @@ result() {
 }
 
 [ $# -ge 2 ] || usage
-command=$1
+command=$1 instead=''
 workflow=$(jq -rn --arg id "$2" '$id | @uri')
 name=$(jq -rn --arg name "${3:-}" '$name | @uri')
 case $command:$# in
   start:[23]) start "$2" "${3:-}" ;;
   result:2) result "$workflow" ;;
-  signal:[34]) send "/workflows/$workflow/signal/$name" avro_json_signal_input_v1 \
+  signal:[34])
+    instead=" Or send this signal with: dw workflow:signal WORKFLOW_ID NAME --input='[true]'"
+    send "/workflows/$workflow/signal/$name" avro_json_signal_input_v1 \
     DW_AVRO_JSON_SIGNAL_INPUT_ENABLED "$arguments" "${4:-[]}" '"Signal \(.outcome)."' ;;
   update:[34]) send "/workflows/$workflow/update/$name" avro_json_update_input_v1 \
     DW_AVRO_JSON_UPDATE_INPUT_ENABLED "$arguments" "${4:-[]}" '"Update \(.update_id) \(.update_status)."' ;;
