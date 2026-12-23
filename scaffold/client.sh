@@ -73,10 +73,13 @@ arguments='if type == "array" then {request_id: $id, input: envelope} else error
 # Waits for the workflow to close and prints its result. The Server shows map
 # keys sorted here, whatever order the workflow wrote them in.
 result() {
+  local waited=0
   while :; do
     persist GET "/workflows/$1" </dev/null
     [ "$status" = 200 ] || die "$(problem)"
     jq -e .is_terminal <<<"$answer" >/dev/null && break
+    waited=$((waited + 1))
+    [ "$waited" != 5 ] || log "The workflow is still open. Do its workers run? This says what it waits for: dw debug workflow $1"
     sleep 1
   done
   jq -e '.status == "completed"' <<<"$answer" >/dev/null ||

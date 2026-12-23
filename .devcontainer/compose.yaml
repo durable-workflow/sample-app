@@ -22,7 +22,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
 
   server:
-    image: durableworkflow/server:3.75.1@sha256:68756ec6fafd8862959c090103cca79048be7fd4c9bf9a2f438069121acd170f
+    image: durableworkflow/server:3.76.0@sha256:4a7932369462bc6dadf3c3abc1775adda274ad9586e6b401c8ffbffaea41c7a3
     network_mode: service:workspace
     init: true
     restart: unless-stopped
