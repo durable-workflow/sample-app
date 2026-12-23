@@ -30,8 +30,8 @@ reserves inventory, waits for the approval of an order of $100 or more for a
 limited time, then charges the payment or releases the inventory. Two things
 are missing:
 
-- **No cleanup.** If a charge fails or an order is cancelled, the run ends and
-  the inventory stays reserved. A workflow worker from `dw scaffold` can't act
+- **No cleanup.** If a charge fails for good or an order is cancelled, the run ends
+  and the inventory stays reserved. A workflow worker from `dw scaffold` can't act
   on a failure or a cancellation. Use an SDK for that.
 - **No web page and no `status` query.** You place and approve orders with
   `client.sh`.

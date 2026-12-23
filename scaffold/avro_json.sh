@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Shared by the scripts that `dw scaffold` writes. You don't need to edit this file.
 #
-# Needs Durable Workflow Server 3.74.0 or later, bash, curl, and jq 1.7 or later.
+# Needs Durable Workflow Server 3.77.0 or later, bash, curl, and jq 1.7 or later.
 #
 # Payloads travel as Avro JSON, which records a type for every value:
 #   7 and 7.0       a whole number and a decimal one. jq drops the ".0" when it
@@ -161,7 +161,7 @@ register() {
     *) return 1 ;;
   esac
   jq -e '.worker_protocol.worker_runtimes.neutral == "other"' <<<"$answer" >/dev/null ||
-    die "This worker needs Durable Workflow Server 3.74.0 or later. $DURABLE_WORKFLOW_SERVER_URL runs $(
+    die "This worker needs Durable Workflow Server 3.77.0 or later. $DURABLE_WORKFLOW_SERVER_URL runs $(
       jq -r '.version // "an earlier version"' <<<"$answer")."
 
   info=$answer
