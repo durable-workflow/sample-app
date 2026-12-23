@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
-import { type Client, ServerError } from '@durable-workflow/sdk';
+import { type Client, ServerError, WorkflowQueryFailedError } from '@durable-workflow/sdk';
 import type { FastifyInstance } from 'fastify';
 
 import { config } from './config.ts';
@@ -35,6 +35,7 @@ export async function routes(app: FastifyInstance, { client }: { client: Client 
       if (error.reason === 'run_not_active') return reply.code(409).send({ message: 'order is already closed' });
       return reply.code(502).send({ message: error.message });
     }
+    if (error instanceof WorkflowQueryFailedError) return reply.code(502).send({ message: error.message });
     // Fastify answers 400 for a body that isn't JSON or doesn't match its schema.
     const code = error.statusCode === 400 ? 422 : (error.statusCode ?? 500);
     return reply.code(code).send({ message: error.message });
