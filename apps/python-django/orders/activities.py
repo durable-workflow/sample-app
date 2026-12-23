@@ -17,7 +17,8 @@ def reserve_inventory(order: dict) -> str:
 @activity.defn(name="orders.charge_payment")
 def charge_payment(order: dict) -> str:
     if order["item"] == "declined":
-        # Trying again won't help, so the activity fails at the first attempt.
+        # A declined card stays declined, so say that trying again won't help.
+        # Any other error is tried again until the activity succeeds.
         raise ActivityFailure("PaymentDeclined", "the card was declined", non_retryable=True)
     # A retry can charge again. A real payment API takes a key that stays the
     # same, such as the order ID, and charges once.

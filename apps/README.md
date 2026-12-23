@@ -83,9 +83,11 @@ web server and the worker in the foreground until it receives `SIGTERM`.
 - Every activity has a start-to-close timeout of 30 seconds and is tried until it
   succeeds, which is the default. An order therefore survives a worker that is
   killed in the middle of an activity.
-- `orders.charge_payment` fails without a retry when `item` is `declined`. The
-  workflow then runs `orders.release_inventory(reservation_id)` and returns the
-  order view with the stage `payment_failed`.
+- `orders.charge_payment` fails when `item` is `declined`, with a failure that is
+  marked as not worth a retry. Without that mark, the Server would try the charge
+  again and again, and the order would stay open. The workflow then runs
+  `orders.release_inventory(reservation_id)` and returns the order view with the
+  stage `payment_failed`.
 - After a cancellation request, the workflow runs
   `orders.release_inventory(reservation_id)` and ends as cancelled. The worker
   has cooperative cancellation enabled, which delivers the request to the

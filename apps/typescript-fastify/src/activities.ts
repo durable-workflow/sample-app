@@ -17,7 +17,8 @@ export const activities = [
     // A real payment API needs a key that stays the same when the activity is
     // retried, so it charges once: pass it ctx.activityExecutionId.
     if (order.item === 'declined') {
-      // Trying again won't help, so the activity fails at the first attempt.
+      // A declined card stays declined, so say that trying again won't help.
+      // Any other error is tried again until the activity succeeds.
       throw ApplicationFailure.nonRetryable('the card was declined', 'PaymentDeclined');
     }
     const paymentId = `pay-${randomUUID()}`;

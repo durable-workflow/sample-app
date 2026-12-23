@@ -180,7 +180,8 @@ async fn reserve_inventory(_ctx: ActivityContext, order: Order) -> laravel::Resu
 
 async fn charge_payment(_ctx: ActivityContext, order: Order) -> laravel::Result<String> {
     if order.item == "declined" {
-        // Trying again won't help, so the activity fails at the first attempt.
+        // A declined card stays declined, so say that trying again won't help.
+        // Any other error is tried again until the activity succeeds.
         let declined = ActivityError::new("PaymentDeclined", "the card was declined").non_retryable(true);
         return Err(Error::from(declined).into());
     }

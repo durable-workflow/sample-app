@@ -25,7 +25,8 @@ func ReserveInventory(ctx context.Context, order Order) (string, error) {
 
 func ChargePayment(ctx context.Context, order Order) (string, error) {
 	if order.Item == "declined" {
-		// Trying again won't help, so the activity fails at the first attempt.
+		// A declined card stays declined, so say that trying again won't help.
+		// Any other error is tried again until the activity succeeds.
 		return "", &dw.ApplicationError{Type: "PaymentDeclined", Message: "the card was declined", NonRetryable: true}
 	}
 	// A retry can charge again. A real payment API takes a key that stays the
