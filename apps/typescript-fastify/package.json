@@ -13,7 +13,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@durable-workflow/sdk": "^0.5.5",
+    "@durable-workflow/sdk": "^0.5.7",
     "fastify": "^5.12.10"
   },
   "devDependencies": {
