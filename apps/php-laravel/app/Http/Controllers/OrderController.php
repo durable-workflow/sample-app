@@ -67,7 +67,7 @@ class OrderController extends Controller
      */
     public function cancel(string $orderId): JsonResponse
     {
-        $this->workflows->handle(OrderApprovalWorkflow::class, "order-{$orderId}")->requestCancellation();
+        $this->workflows->handle(OrderApprovalWorkflow::class, "order-{$orderId}")->cancel();
 
         return response()->json(['order_id' => $orderId], 202);
     }

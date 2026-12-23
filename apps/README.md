@@ -88,10 +88,8 @@ web server and the worker in the foreground until it receives `SIGTERM`.
   again and again, and the order would stay open. The workflow then runs
   `orders.release_inventory(reservation_id)` and returns the order view with the
   stage `payment_failed`.
-- After a cancellation request, the workflow runs
-  `orders.release_inventory(reservation_id)` and ends as cancelled. The worker
-  has cooperative cancellation enabled, which delivers the request to the
-  workflow.
+- When the order is cancelled, the workflow runs
+  `orders.release_inventory(reservation_id)` and ends as cancelled.
 - Query `status` and the workflow result both return the order view:
   `{"order_id": string, "stage": string, "reservation_id": string|null, "payment_id": string|null, "app": string}`.
   `stage` is one of `reserving`, `awaiting_approval`, `charging`, `completed`,

@@ -124,7 +124,7 @@ func Cancel(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := run.RequestCancellation(r, client.CancellationOptions{}); err != nil {
+	if _, err := run.Cancel(r, client.CancelOptions{}); err != nil {
 		return refused(err)
 	}
 	return web.JSON(map[string]string{"order_id": r.PathValue("order")}).WithStatus(http.StatusAccepted)

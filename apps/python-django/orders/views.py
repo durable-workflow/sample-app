@@ -95,7 +95,7 @@ async def cancel_order(request, order_id):
         try:
             # The workflow receives the request where it waits, and releases
             # the inventory before it ends.
-            await client.get_workflow_handle(workflow_id(order_id)).request_cancellation()
+            await client.get_workflow_handle(workflow_id(order_id)).cancel()
         except WorkflowNotFound:
             return JsonResponse({"error": "order not found"}, status=404)
         except ServerError as error:
