@@ -1,4 +1,4 @@
-use durable_workflow_laravel::durable_workflow::{self, CooperativeCancellationOptions, Uuid};
+use durable_workflow_laravel::durable_workflow::{self, Uuid};
 use durable_workflow_laravel::{DurableWorkflow, StartOptions};
 use laravel::config::Section;
 use laravel::prelude::*;
@@ -97,18 +97,12 @@ pub async fn approve(
     ))
 }
 
-/// Ask the workflow to cancel. It receives the request where it waits, and releases the inventory
-/// before it ends.
+/// Cancel the workflow. It learns of it where it waits, and releases the inventory before it ends.
 pub async fn cancel(
     workflows: Inject<DurableWorkflow>,
     Params(order_id): Params<String>,
 ) -> laravel::Result<(StatusCode, Json<Value>)> {
-    let workflow = workflows.workflow(workflow_id(&order_id));
-    let handle = workflow.handle().expect("the facade is backed by a Server");
-    handle
-        .request_cancellation(CooperativeCancellationOptions::new())
-        .await
-        .map_err(refusal_or)?;
+    workflows.cancel(&workflow_id(&order_id), None).await.map_err(refusal_or)?;
 
     Ok((StatusCode::ACCEPTED, Json(json!({ "order_id": order_id }))))
 }

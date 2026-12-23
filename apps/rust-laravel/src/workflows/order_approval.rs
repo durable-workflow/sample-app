@@ -50,10 +50,7 @@ pub struct OrderView {
 }
 
 /// Registers the workflow and its activities on the worker that `durable-workflow:work` runs.
-pub fn register(worker: Worker, app: &Application) -> Result<Worker> {
-    // Delivers a cancellation request to the workflow, so it can clean up.
-    let mut worker = worker.cooperative_cancellation(true);
-
+pub fn register(mut worker: Worker, app: &Application) -> Result<Worker> {
     // A replayed workflow keeps its state in a `WorkflowInstance`. The worker rebuilds that
     // state from history to answer the `status` query.
     worker.register_typed_replayed_workflow(WORKFLOW_TYPE, OrderView::default, approve_order);
