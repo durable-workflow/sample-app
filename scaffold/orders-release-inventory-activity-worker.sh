@@ -14,9 +14,9 @@
 #   DW_AVRO_JSON_STRICT_ACTIVITY_WORKERS_ENABLED=true
 #
 # Retries: the workflow that starts the activity decides them, not this worker.
-# Without a retry policy an activity gets ONE attempt. If this worker is killed
-# halfway, the activity fails unless its workflow allowed another attempt.
-# With more than one attempt, handle() can run twice, so make it safe to repeat.
+# Its retry policy says how often the activity is tried, also when this worker is
+# killed halfway. With more than one attempt, handle() can run twice, so make it
+# safe to repeat.
 #
 # Start more copies to run more activities at once. Each copy runs one.
 set -uo pipefail

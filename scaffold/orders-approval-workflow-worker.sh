@@ -41,8 +41,8 @@ QUEUE='orders-scaffold'
 # takes. A signal that arrives before its step isn't lost. The result of
 # sleep_seconds is null, so count the results to see which steps are done.
 #
-# An activity gets ONE attempt unless its step has a retry_policy, as below.
-# Leave that out for work that must not happen twice, such as a payment. With
+# max_attempts in retry_policy says how often an activity is tried. Use 1 for
+# work that must not happen twice, such as a payment. With
 # heartbeat_timeout, a worker that was killed is noticed after that many seconds,
 # and without it after about five minutes. When an activity fails for good, the
 # workflow fails with its message.

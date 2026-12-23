@@ -19,6 +19,7 @@ log() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
 die() { log "$*"; exit 1; }
 
 command -v curl >/dev/null || die "This script needs curl."
+command -v jq >/dev/null || die "This script needs jq 1.7 or later, and jq isn't installed."
 [ "$(jq -c . <<<'[7.0,9007199254740993]')" = '[7.0,9007199254740993]' ] ||
   die "This script needs jq 1.7 or later. Earlier versions change large and decimal numbers."
 

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d2966fff75e9f72e6c64db27d56c617a",
+    "content-hash": "0f9bef1b059e3f7ced2c9a47e69239a2",
     "packages": [
         {
             "name": "apache/avro",
@@ -515,16 +515,16 @@
         },
         {
             "name": "durable-workflow/sdk",
-            "version": "3.69.0",
+            "version": "3.69.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/durable-workflow/sdk-php.git",
-                "reference": "9d142928221e0cf3c1b134e158e83718e69f300d"
+                "reference": "26f8655f37c1eef1b131a20ce10cc2c99ad4b075"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/durable-workflow/sdk-php/zipball/9d142928221e0cf3c1b134e158e83718e69f300d",
-                "reference": "9d142928221e0cf3c1b134e158e83718e69f300d",
+                "url": "https://api.github.com/repos/durable-workflow/sdk-php/zipball/26f8655f37c1eef1b131a20ce10cc2c99ad4b075",
+                "reference": "26f8655f37c1eef1b131a20ce10cc2c99ad4b075",
                 "shasum": ""
             },
             "require": {
@@ -577,7 +577,7 @@
                         "laravel": "^12.77.0|^13.46.0",
                         "symfony": "^6.4|^7.0|^8.0"
                     },
-                    "product-train": "3.69.0",
+                    "product-train": "3.69.1",
                     "payload-codecs": [
                         "avro"
                     ],
@@ -629,25 +629,25 @@
                     "name": "Durable Workflow Contributors"
                 }
             ],
-            "description": "PHP client and worker SDK for Durable Workflow Server",
+            "description": "Write long-running processes as ordinary PHP code that survives crashes, restarts and deployments. SDK for the self-hosted Durable Workflow Server.",
             "homepage": "https://php.durable-workflow.com/",
             "keywords": [
-                "durable",
+                "background-jobs",
+                "durable-execution",
                 "laravel",
                 "orchestration",
-                "php",
-                "sdk",
+                "saga",
                 "symfony",
-                "worker",
-                "workflow"
+                "workflow",
+                "workflow-engine"
             ],
             "support": {
                 "docs": "https://php.durable-workflow.com/",
                 "issues": "https://github.com/durable-workflow/sdk-php/issues",
                 "source": "https://github.com/durable-workflow/sdk-php"
             },
-            "time": "2026-12-23T07:52:17+00:00",
-            "published-time": "2026-12-23T08:05:19+00:00"
+            "time": "2026-12-23T11:12:19+00:00",
+            "published-time": "2026-12-23T11:39:02+00:00"
         },
         {
             "name": "egulias/email-validator",
