@@ -150,6 +150,10 @@ impl From<Error> for AppError {
         match error {
             Error::Http { status, .. } if status.as_u16() == 404 => Self::NotFound,
             Error::Http { body, .. } if body.contains("run_not_active") => Self::Closed,
+            Error::WorkflowCommandRejected(refusal) if refusal.status == 404 => Self::NotFound,
+            Error::WorkflowCommandRejected(refusal) if refusal.reason == "run_not_active" => {
+                Self::Closed
+            }
             Error::QueryFailed(failure) if failure.status == 404 => Self::NotFound,
             error => Self::Failed(error.to_string()),
         }

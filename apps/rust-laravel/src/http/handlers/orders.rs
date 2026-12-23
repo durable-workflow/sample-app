@@ -120,6 +120,10 @@ fn refusal_or(error: impl Into<durable_workflow_laravel::Error>) -> laravel::Err
         Some(durable_workflow::Error::Http { body, .. }) if body.contains("run_not_active") => {
             laravel::abort_with(409, "order is already closed")
         }
+        Some(durable_workflow::Error::WorkflowCommandRejected(refusal)) if refusal.status == 404 => laravel::abort(404),
+        Some(durable_workflow::Error::WorkflowCommandRejected(refusal)) if refusal.reason == "run_not_active" => {
+            laravel::abort_with(409, "order is already closed")
+        }
         Some(durable_workflow::Error::QueryFailed(failure)) if failure.status == 404 => laravel::abort(404),
         _ => laravel::abort_with(502, error.to_string()),
     }
