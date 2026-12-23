@@ -28,6 +28,8 @@ class OrderActivities
             throw ActivityFailure::nonRetryable('PaymentDeclined', 'The card was declined.');
         }
 
+        // A retry can charge again. A real payment API takes a key that stays the
+        // same, such as the order ID, and charges once.
         return 'pay-'.Str::lower(Str::random(12));
     }
 

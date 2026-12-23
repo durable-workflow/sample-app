@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use durable_workflow::{
-    ActivityContext, ActivityError, Error, Result, Saga, Uuid, Worker, WorkflowContext,
-    WorkflowInstance, json,
+    ActivityContext, ActivityError, ActivityOptions, ActivityRetryPolicy, Error, Result, Saga,
+    Uuid, Worker, WorkflowContext, WorkflowInstance, json,
 };
 use serde::{Deserialize, Serialize};
 
@@ -66,6 +66,14 @@ pub fn register(worker: &mut Worker) -> Result<()> {
     Ok(())
 }
 
+/// A worker can be killed in the middle of an activity. The Server then starts the
+/// activity again after its time limit. Without a retry policy, the order would fail.
+fn activity_options() -> ActivityOptions {
+    ActivityOptions::new()
+        .start_to_close_timeout(Duration::from_secs(30))
+        .retry_policy(ActivityRetryPolicy::new(5).backoff_intervals([Duration::from_secs(2)]))
+}
+
 async fn approve_order(
     ctx: WorkflowContext,
     order: Order,
@@ -111,10 +119,18 @@ async fn reserve_and_charge(
     saga: &mut Saga,
 ) -> Result<OrderView> {
     let reservation_id: String = ctx
-        .activity_typed("orders.reserve_inventory", order.clone())
+        .activity_typed_with_options(
+            "orders.reserve_inventory",
+            activity_options(),
+            order.clone(),
+        )
         .await?;
     view.update(|view| view.reservation_id = Some(reservation_id.clone()))?;
-    saga.add_compensation("orders.release_inventory", json!([reservation_id]))?;
+    saga.add_compensation_with_options(
+        "orders.release_inventory",
+        activity_options(),
+        json!([reservation_id]),
+    )?;
 
     if order.amount_cents >= APPROVAL_THRESHOLD_CENTS {
         view.update(|view| view.stage = Stage::AwaitingApproval)?;
@@ -132,7 +148,11 @@ async fn reserve_and_charge(
 
         if approved != Some(true) {
             let () = ctx
-                .activity_typed("orders.release_inventory", reservation_id)
+                .activity_typed_with_options(
+                    "orders.release_inventory",
+                    activity_options(),
+                    reservation_id,
+                )
                 .await?;
             let stage = match decision {
                 Some(_) => Stage::Rejected,
@@ -149,7 +169,9 @@ async fn reserve_and_charge(
     // The shield lets a started charge finish: a cancellation request that
     // arrives now is too late, and the order completes.
     let shield = ctx.cancellation_shield()?;
-    let payment_id: String = ctx.activity_typed("orders.charge_payment", order).await?;
+    let payment_id: String = ctx
+        .activity_typed_with_options("orders.charge_payment", activity_options(), order)
+        .await?;
     drop(shield);
     view.update(|view| {
         view.payment_id = Some(payment_id);
@@ -178,6 +200,8 @@ async fn charge_payment(_ctx: ActivityContext, order: Order) -> Result<String> {
                 .into(),
         );
     }
+    // A retry can charge again. A real payment API takes a key that stays the
+    // same, such as the order ID, and charges once.
     let payment_id = format!("pay-{}", Uuid::new_v4().simple());
     println!(
         "charged {} cents for order {}: {payment_id}",

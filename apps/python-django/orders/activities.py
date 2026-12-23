@@ -19,6 +19,8 @@ def charge_payment(order: dict) -> str:
     if order["item"] == "declined":
         # Trying again won't help, so the activity fails at the first attempt.
         raise ActivityFailure("PaymentDeclined", "the card was declined", non_retryable=True)
+    # A retry can charge again. A real payment API takes a key that stays the
+    # same, such as the order ID, and charges once.
     return f"pay-{uuid.uuid4().hex[:12]}"
 
 

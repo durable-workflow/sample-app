@@ -80,6 +80,9 @@ web server and the worker in the foreground until it receives `SIGTERM`.
      `{"approved": bool}`, for at most `approval_timeout_seconds`.
   3. Approved or small: `orders.charge_payment(order)` returns a payment ID
      string. Rejected or expired: `orders.release_inventory(reservation_id)`.
+- Every activity has a start-to-close timeout of 30 seconds and up to five
+  attempts, 2 seconds apart. An order therefore survives a worker that is killed
+  in the middle of an activity.
 - `orders.charge_payment` fails without a retry when `item` is `declined`. The
   workflow then runs `orders.release_inventory(reservation_id)` and returns the
   order view with the stage `payment_failed`.
