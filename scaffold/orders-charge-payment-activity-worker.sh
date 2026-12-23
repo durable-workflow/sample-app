@@ -7,7 +7,11 @@
 # Needs Durable Workflow Server 3.74.0 or later, bash, curl, and jq 1.7 or later.
 # Set DURABLE_WORKFLOW_SERVER_URL, DURABLE_WORKFLOW_AUTH_TOKEN and
 # DURABLE_WORKFLOW_NAMESPACE to connect to a Server other than the local one.
-# That Server needs its Avro JSON settings on. This script names any it misses.
+# That Server needs these settings, which are off by default:
+#
+#   DW_AVRO_JSON_ACTIVITY_ARGUMENTS_ENABLED=true
+#   DW_AVRO_JSON_ACTIVITY_WORKER_INPUT_ENABLED=true
+#   DW_AVRO_JSON_STRICT_ACTIVITY_WORKERS_ENABLED=true
 #
 # Retries: the workflow that starts the activity decides them, not this worker.
 # Without a retry policy an activity gets ONE attempt. If this worker is killed
@@ -46,12 +50,14 @@ do_task() {
     die "Can't read the arguments. The task is back in its queue."
   }
 
+  # Before the attempt counts, because Ctrl+C stops mktemp as well.
+  files=$(mktemp -d) || { persist POST "$path/release" <<<"$fence"; return; }
+
   # The attempt counts from here on. Never run handle() without this answer.
   persist POST "$path/admit" <<<"$fence"
-  [ "$status" = 200 ] || { log "Not started: $(problem)"; return; }
+  [ "$status" = 200 ] || { log "Not started: $(problem)"; rm -rf "$files"; return; }
   log "Started $(jq -r '"\(.activity_attempt_id), attempt \(.attempt_number)"' <<<"$answer")."
 
-  files=$(mktemp -d)
   # Ctrl+C stops the worker after the activity, not the activity.
   (set -e; trap '' INT TERM; handle "$arguments") >"$files/result" 2>"$files/errors" &
   running=$!

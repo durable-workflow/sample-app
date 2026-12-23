@@ -56,7 +56,7 @@ It runs the part of the order scenario that needs no approval.
 
 ```bash
 scripts/dev scaffold          # the Server, then the bash workers
-scripts/dev test scaffold     # place two orders and check how they end
+scripts/dev test scaffold     # place four orders and check how they end
 ```
 
 See [Workers and clients without an SDK](https://durable-workflow.com/docs/polyglot/cli-reference/#scaffold)

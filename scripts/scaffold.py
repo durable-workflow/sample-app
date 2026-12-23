@@ -24,10 +24,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 TARGET = ROOT / "scaffold"
 QUEUE = "orders-scaffold"
 COMMANDS = (
-    ("worker", "--kind=workflow", "--type=orders.small_order"),
+    ("worker", "--kind=workflow", "--type=orders.approval"),
     ("worker", "--kind=activity", "--type=orders.reserve_inventory"),
     ("worker", "--kind=activity", "--type=orders.charge_payment"),
-    ("client", "--type=orders.small_order"),
+    ("worker", "--kind=activity", "--type=orders.release_inventory"),
+    ("client", "--type=orders.approval"),
 )
 HANDLE = re.compile(r"^handle\(\) \{\n.*?^\}\n", re.MULTILINE | re.DOTALL)
 

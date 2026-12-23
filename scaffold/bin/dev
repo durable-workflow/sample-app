@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Runs the workflow worker and both activity workers until SIGTERM or Ctrl+C.
+# Runs the workflow worker and the three activity workers until SIGTERM or Ctrl+C.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-./orders-small-order-workflow-worker.sh &
+./orders-approval-workflow-worker.sh &
 ./orders-reserve-inventory-activity-worker.sh &
 ./orders-charge-payment-activity-worker.sh &
+./orders-release-inventory-activity-worker.sh &
 mapfile -t workers < <(jobs -p)
 
 trap 'kill -TERM "${workers[@]}" 2>/dev/null || true' INT TERM

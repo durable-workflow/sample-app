@@ -56,6 +56,7 @@ class DevcontainerComposeTests(unittest.TestCase):
                     for path in (".devcontainer/compose.yaml", "apps/compose.yaml")]
         self.assertEqual(*settings)
         self.assertIn('DW_AVRO_JSON_STRICT_WORKFLOW_WORKERS_ENABLED: "true"', settings[0])
+        self.assertIn('DW_AVRO_JSON_SIGNAL_INPUT_ENABLED: "true"', settings[0])
 
     def test_the_parser_sees_a_stale_pin(self):
         source = (ROOT / ".devcontainer/compose.yaml").read_text()

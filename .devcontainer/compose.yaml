@@ -39,6 +39,7 @@ services:
       DW_AVRO_JSON_WORKFLOW_WORKER_INPUT_ENABLED: "true"
       DW_AVRO_JSON_WORKFLOW_TASK_RESPONSES_ENABLED: "true"
       DW_AVRO_JSON_STRICT_WORKFLOW_WORKERS_ENABLED: "true"
+      DW_AVRO_JSON_SIGNAL_INPUT_ENABLED: "true"
     volumes:
       - server-database:/app/database
     # The native image has no curl; bash's /dev/tcp reads /api/ready.

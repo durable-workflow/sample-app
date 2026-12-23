@@ -178,7 +178,7 @@ register() {
             ["avro_json_strict_v1", "avro_json_activity_arguments_v2", "activity_delivery_release_v1"]}
         else
           {supported_activity_types: [], supported_workflow_types: [$type], capabilities:
-            ["avro_json_strict_v1", "avro_json_workflow_task_responses_v2"]}
+            ["avro_json_strict_v1", "avro_json_workflow_task_responses_v2", "cooperative_cancellation"]}
         end')
   if [ "$status" = 409 ] && jq -e '.reason == "avro_json_strict_unavailable"' <<<"$answer" >/dev/null; then
     die "$(strict_refusal)"
