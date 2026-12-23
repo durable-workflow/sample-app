@@ -111,6 +111,7 @@ leaves the app.
 | `POST /orders/{order_id}/approval` with `{"approved": bool}` | `202` with `{"order_id", "approved"}`; `404` for an unknown order; `409` once the order has closed |
 | `POST /orders/{order_id}/cancellation`, no body | `202` with `{"order_id"}` once the request is recorded, and again when it is repeated; `404` for an unknown order; `409` when the order has closed in another way |
 
-Invalid order input returns `422`, and so does an approval whose
-`approved` is missing or null. JSON requests and responses use
+When the Server refuses a request for another reason, the app returns `502` with
+the Server's message. Invalid order input returns `422`, and so does an approval
+whose `approved` is missing or null. JSON requests and responses use
 `application/json`.

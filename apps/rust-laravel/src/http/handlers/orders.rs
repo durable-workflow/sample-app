@@ -114,16 +114,16 @@ fn workflow_id(order_id: &str) -> String {
     format!("order-{order_id}")
 }
 
-/// An unknown order is a `404` and a closed one a `409`; any other error stays
-/// the Server's.
+/// An unknown order is a `404` and a closed one a `409`. Any other answer of the
+/// Server is shown as it is.
 fn refusal_or(error: impl Into<durable_workflow_laravel::Error>) -> laravel::Error {
     let error = error.into();
     match error.sdk() {
         Some(durable_workflow::Error::Http { status, .. }) if status.as_u16() == 404 => laravel::abort(404),
-        Some(durable_workflow::Error::Http { status, .. }) if status.as_u16() == 409 => {
+        Some(durable_workflow::Error::Http { body, .. }) if body.contains("run_not_active") => {
             laravel::abort_with(409, "order is already closed")
         }
         Some(durable_workflow::Error::QueryFailed(failure)) if failure.status == 404 => laravel::abort(404),
-        _ => error.into(),
+        _ => laravel::abort_with(502, error.to_string()),
     }
 }

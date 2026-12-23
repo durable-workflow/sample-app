@@ -6,7 +6,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
-from durable_workflow.errors import ServerError, SignalFailed, WorkflowNotFound
+from durable_workflow.errors import DurableWorkflowError, ServerError, SignalFailed, WorkflowNotFound
 
 from .client import durable_workflow_client, workflow_id
 
@@ -63,6 +63,8 @@ async def order_detail(request, order_id):
             return JsonResponse(receipt["result"])
         except WorkflowNotFound:
             return JsonResponse({"error": "order not found"}, status=404)
+        except DurableWorkflowError as error:
+            return refusal(error)
 
 
 @csrf_exempt  # NOSONAR
@@ -81,8 +83,8 @@ async def decide_approval(request, order_id):
             await order.signal("approval", [{"approved": approved}])
         except WorkflowNotFound:
             return JsonResponse({"error": "order not found"}, status=404)
-        except SignalFailed:
-            return JsonResponse({"error": "order is already closed"}, status=409)
+        except SignalFailed as error:
+            return refusal(error, error.reason)
     return JsonResponse({"order_id": order_id, "approved": approved}, status=202)
 
 
@@ -97,10 +99,15 @@ async def cancel_order(request, order_id):
         except WorkflowNotFound:
             return JsonResponse({"error": "order not found"}, status=404)
         except ServerError as error:
-            if error.status != 409:
-                raise
-            return JsonResponse({"error": "order is already closed"}, status=409)
+            return refusal(error, error.reason())
     return JsonResponse({"order_id": order_id}, status=202)
+
+
+def refusal(error, reason=None):
+    """Why the Server refused a request: the order's run has closed, or what it said."""
+    if reason == "run_not_active":
+        return JsonResponse({"error": "order is already closed"}, status=409)
+    return JsonResponse({"error": str(error)}, status=502)
 
 
 def parse_order(body):
