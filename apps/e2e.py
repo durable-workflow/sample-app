@@ -16,11 +16,13 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any
 
 STAGES = {"reserving", "awaiting_approval", "charging", "completed", "rejected", "expired", "payment_failed", "cancelled"}
 RESERVE, CHARGE, RELEASE = "orders.reserve_inventory", "orders.charge_payment", "orders.release_inventory"
+JSON = "application/json"
 FINAL = {"completed", "rejected", "expired", "payment_failed", "cancelled"}
 
 
@@ -31,9 +33,9 @@ class Failure(Exception):
 def request(base: str, method: str, path: str, body: Any = None) -> tuple[int, Any]:
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(base + path, data=data, method=method)
-    req.add_header("Accept", "application/json")
+    req.add_header("Accept", JSON)
     if data is not None:
-        req.add_header("Content-Type", "application/json")
+        req.add_header("Content-Type", JSON)
     try:
         with urllib.request.urlopen(req, timeout=30) as response:
             status, raw, kind = response.status, response.read(), response.headers.get("Content-Type", "")
@@ -101,11 +103,11 @@ def wait_for(base: str, order_id: str, app: str, stages: set[str], seconds: floa
 def expect_steps(order_id: str, *expected: str) -> None:
     """The order's activities that finished, in their order, as its history has them."""
     server = os.environ.get("DURABLE_WORKFLOW_SERVER_URL", "http://localhost:8080").rstrip("/")
-    workflow = f"{server}/api/workflows/order-{order_id}"
 
-    def read(url: str) -> Any:
+    def read(*path: str) -> Any:
+        url = "/".join([server, "api", *(urllib.parse.quote(part, safe="") for part in path)])
         req = urllib.request.Request(url, headers={
-            "Accept": "application/json",
+            "Accept": JSON,
             "Authorization": "Bearer " + os.environ.get("DURABLE_WORKFLOW_AUTH_TOKEN", "dev-token"),
             "X-Namespace": os.environ.get("DURABLE_WORKFLOW_NAMESPACE", "default"),
             "X-Durable-Workflow-Control-Plane-Version": "2",
@@ -113,7 +115,9 @@ def expect_steps(order_id: str, *expected: str) -> None:
         with urllib.request.urlopen(req, timeout=30) as response:
             return json.load(response)
 
-    events = read(f"{workflow}/runs/{read(workflow)['run_id']}/history")["events"]
+    workflow = f"order-{order_id}"
+    run = read("workflows", workflow)["run_id"]
+    events = read("workflows", workflow, "runs", run, "history")["events"]
     steps = [event["payload"]["activity_type"] for event in events if event["event_type"] == "ActivityCompleted"]
     expect(steps == list(expected), f"order {order_id} finished the steps {steps}, expected {list(expected)}")
 
