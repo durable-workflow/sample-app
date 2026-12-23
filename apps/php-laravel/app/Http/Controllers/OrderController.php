@@ -47,6 +47,9 @@ class OrderController extends Controller
         // result. A cancelled one has no result, and still answers the query.
         $run = $workflow->describe();
         $order = $run->isTerminal && $run->status !== 'cancelled' ? $workflow->result() : $workflow->query('status');
+        if ($run->status === 'cancelled') {
+            $order['stage'] = 'cancelled';
+        }
 
         return response()->json($order);
     }

@@ -115,6 +115,9 @@ func (s *server) showOrder(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	if cancelled {
+		view.Stage = stageCancelled
+	}
 	writeJSON(w, http.StatusOK, view)
 }
 

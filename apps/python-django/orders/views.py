@@ -60,7 +60,10 @@ async def order_detail(request, order_id):
                 return JsonResponse(await order.result())
             # While it runs, the worker answers the query from the workflow's state.
             receipt = await order.query("status")
-            return JsonResponse(receipt["result"])
+            view = receipt["result"]
+            if execution.status == "cancelled":
+                view["stage"] = "cancelled"
+            return JsonResponse(view)
         except WorkflowNotFound:
             return JsonResponse({"error": "order not found"}, status=404)
         except DurableWorkflowError as error:

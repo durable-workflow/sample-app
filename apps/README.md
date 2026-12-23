@@ -95,7 +95,7 @@ web server and the worker in the foreground until it receives `SIGTERM`.
   `stage` is one of `reserving`, `awaiting_approval`, `charging`, `completed`,
   `rejected`, `expired`, `payment_failed` or `cancelled`. `app` is the app's
   directory name. A cancelled run has no result, so its view comes from the
-  query.
+  query, with the stage `cancelled`.
 
 Activities simulate the side effects: they return generated IDs, and nothing
 leaves the app.

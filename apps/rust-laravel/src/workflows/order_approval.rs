@@ -37,7 +37,6 @@ pub enum Stage {
     Rejected,
     Expired,
     PaymentFailed,
-    Cancelled,
 }
 
 /// What the `status` query and the workflow result return.
@@ -94,17 +93,15 @@ async fn approve_order(ctx: WorkflowContext, order: Order, view: WorkflowInstanc
     // Undo the finished steps. `compensate` returns the failure it was given,
     // or its own when a step can't be undone.
     let failure = saga.compensate(failure).await;
-    match &failure {
-        Error::ActivityFailed(charge) if charge.activity_type.as_deref() == Some("orders.charge_payment") => {
-            return view.update(|view| {
-                view.stage = Stage::PaymentFailed;
-                view.clone()
-            });
-        }
-        // Returned below, so the run closes as cancelled.
-        Error::CooperativeCancellationRequested(_) => view.update(|view| view.stage = Stage::Cancelled)?,
-        _ => {}
+    if let Error::ActivityFailed(charge) = &failure
+        && charge.activity_type.as_deref() == Some("orders.charge_payment")
+    {
+        return view.update(|view| {
+            view.stage = Stage::PaymentFailed;
+            view.clone()
+        });
     }
+    // When the order is cancelled, the run closes as cancelled.
     Err(failure)
 }
 

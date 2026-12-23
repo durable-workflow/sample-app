@@ -88,6 +88,9 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return refused(err)
 	}
+	if cancelled {
+		view.Stage = durable.StageCancelled
+	}
 	return web.JSON(view)
 }
 

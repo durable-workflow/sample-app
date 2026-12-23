@@ -62,7 +62,10 @@ pub async fn show(
         return Ok(Json(result));
     }
 
-    let view = workflow.query("status", ()).await.map_err(refusal_or)?;
+    let mut view = workflow.query("status", ()).await.map_err(refusal_or)?;
+    if description.is_terminal() {
+        view["stage"] = "cancelled".into();
+    }
     Ok(Json(view))
 }
 

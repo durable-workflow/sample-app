@@ -87,10 +87,13 @@ async fn show_order(
             AppError::Failed(format!("order {order_id} ended {:?}", workflow.status))
         });
     }
-    let view = state
+    let mut view = state
         .client
         .query_workflow(&workflow_id, "status", json!([]))
         .await?;
+    if workflow.is_terminal() {
+        view["stage"] = json!("cancelled");
+    }
     Ok(Json(view))
 }
 

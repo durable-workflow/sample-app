@@ -2,7 +2,6 @@
 
 import {
   ActivityFailure,
-  CancelledError,
   defineActivity,
   defineQuery,
   defineSignal,
@@ -84,8 +83,7 @@ export const approveOrder = defineWorkflow(
         view.stage = 'payment_failed';
         return view;
       }
-      // Rethrown after the cleanup, so the run closes as cancelled.
-      if (failure instanceof CancelledError) view.stage = 'cancelled';
+      // When the order is cancelled, the run closes as cancelled after the cleanup.
       throw failure;
     }
   },

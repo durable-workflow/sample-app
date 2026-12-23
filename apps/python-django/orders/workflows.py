@@ -50,7 +50,6 @@ class OrderApproval:
         except WorkflowCancelled as cancellation:
             # Re-raised after the cleanup, so the run closes as cancelled.
             yield from saga.compensate(cancellation)
-            self.view["stage"] = "cancelled"
             raise
 
     def reserve_and_charge(self, ctx, order: dict, saga):

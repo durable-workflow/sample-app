@@ -81,7 +81,8 @@ func approveOrder(ctx workflow.Context, order Order) (OrderView, error) {
 
 	reservationID, err := workflow.CallActivityWithOptions(ctx, reserveInventory, order, activityOptions)
 	if err != nil {
-		return OrderView{}, state.cancel(ctx, saga, err)
+		// Undoes the finished steps when the order was cancelled.
+		return OrderView{}, saga.Compensate(ctx, err)
 	}
 	state.view.ReservationID = &reservationID
 	saga.AddCompensation("release-inventory", func(ctx workflow.Context) error {
@@ -99,7 +100,7 @@ func approveOrder(ctx workflow.Context, order Order) (OrderView, error) {
 			Timeout:  time.Duration(order.ApprovalTimeoutSeconds) * time.Second,
 		}, func() bool { return state.decision != nil })
 		if err != nil {
-			return OrderView{}, state.cancel(ctx, saga, err)
+			return OrderView{}, saga.Compensate(ctx, err)
 		}
 		if !decided || !state.decision.Approved {
 			if err := saga.Compensate(ctx, nil); err != nil {
@@ -126,21 +127,11 @@ func approveOrder(ctx workflow.Context, order Order) (OrderView, error) {
 	if err != nil {
 		// A request that arrives during the charge can leave a payment behind. A
 		// real app looks it up by its idempotency key here and refunds it.
-		return OrderView{}, state.cancel(ctx, saga, err)
+		return OrderView{}, saga.Compensate(ctx, err)
 	}
 	state.view.PaymentID = &paymentID
 	state.view.Stage = stageCompleted
 	return state.view, nil
-}
-
-// cancel undoes the finished steps when err is a cancellation request, and
-// returns the error the workflow ends with. The run then closes as cancelled.
-func (state *orderState) cancel(ctx workflow.Context, saga *workflow.Saga, err error) error {
-	err = saga.Compensate(ctx, err)
-	if _, cancelled := err.(*workflow.CancellationError); cancelled {
-		state.view.Stage = stageCancelled
-	}
-	return err
 }
 
 // register adds the workflow, its signal and query, and the activities to a
