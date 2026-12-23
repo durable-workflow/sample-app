@@ -1,86 +1,142 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Orders · Laravel</title>
-    <style>
-        body { font: 16px/1.5 system-ui, sans-serif; max-width: 36rem; margin: 3rem auto; padding: 0 1rem; color: #1f2937; }
-        form, #order { display: grid; gap: .75rem; }
-        label { display: grid; gap: .25rem; font-weight: 600; }
-        input, button { font: inherit; padding: .5rem .75rem; }
-        button { cursor: pointer; }
-        #order { margin-top: 2rem; padding: 1rem; border: 1px solid #d1d5db; border-radius: .5rem; }
-        .stage { font-size: 1.25rem; font-weight: 700; }
-        .muted { color: #6b7280; font-size: .875rem; }
-        [hidden] { display: none; }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orders</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+    form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin: 1.5rem 0; }
+    label { display: grid; gap: .25rem; }
+    input, button { font: inherit; padding: .35rem .6rem; }
+    input { width: 8rem; }
+    article { border-top: 1px solid #8886; padding: .75rem 0; }
+    article p { margin: .25rem 0; }
+    code { font-size: .9em; }
+    #down { border-left: 4px solid #d97706; padding-left: .75rem; }
+  </style>
 </head>
 <body>
-    <h1>Place an order</h1>
-    <p class="muted">Orders of $100 or more wait for approval. Each order is a Durable Workflow run.</p>
+  <h1>Orders</h1>
+  <p>Each order is a workflow. It reserves the item and charges the payment. An order of $100 or more waits in
+    between until you approve it.</p>
+  <p><strong>Try this:</strong> place the order below. While it waits, stop the app with Ctrl+C and start it again.
+    The order is still there. Approve it, and it goes on.</p>
 
-    <form id="place">
-        <label>Item <input name="item" value="lamp" required></label>
-        <label>Quantity <input name="quantity" type="number" min="1" value="1" required></label>
-        <label>Amount in dollars <input name="amount" type="number" min="0.01" step="0.01" value="250" required></label>
-        <button>Place order</button>
-    </form>
+  <form>
+    <label>Item <input name="item" value="lamp" required></label>
+    <label>Quantity <input name="quantity" type="number" min="1" value="1" required></label>
+    <label>Amount in $ <input name="amount" type="number" min="0.01" step="0.01" value="250.00" required></label>
+    <button>Place order</button>
+  </form>
 
-    <section id="order" hidden>
-        <div>Order <code id="order-id"></code></div>
-        <div class="stage" id="stage"></div>
-        <div class="muted" id="ids"></div>
-        <div id="decision" hidden>
-            <button data-approved="true">Approve</button>
-            <button data-approved="false">Reject</button>
-            <button data-cancel>Cancel order</button>
-        </div>
-    </section>
+  <p id="down" hidden>The app doesn't answer. Start it again, and the orders go on. The Server keeps them.</p>
+  <div id="orders"></div>
+  <p>See every step in <a id="waterline" href="http://localhost:8080/waterline/">Waterline</a>, with the token
+    <code>dev-token</code>.</p>
 
-    <script>
-        const json = (method, path, body) => fetch(path, {
-            method,
-            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: body && JSON.stringify(body),
-        }).then((response) => response.json());
+  <script>
+    const FINAL = ['completed', 'rejected', 'expired', 'payment_failed', 'cancelled'];
+    // The orders of this tab, so that they are still here after a reload.
+    const orders = JSON.parse(sessionStorage.getItem('orders') || '[]');
+    const element = (id) => document.getElementById(id);
 
-        let orderId, timer;
+    // A Codespace forwards each port to an address of its own, such as name-8004.app.github.dev.
+    if (location.hostname.endsWith('.app.github.dev')) {
+      element('waterline').href = `https://${location.hostname.replace(/-\d+(?=\.app\.)/, '-8080')}/waterline/`;
+    }
 
-        async function refresh() {
-            const order = await json('GET', `/orders/${orderId}`);
-            document.getElementById('stage').textContent = order.stage.replace('_', ' ');
-            document.getElementById('ids').textContent =
-                `reservation ${order.reservation_id ?? '–'} · payment ${order.payment_id ?? '–'}`;
-            document.getElementById('decision').hidden = order.stage !== 'awaiting_approval';
-            if (['completed', 'rejected', 'expired', 'payment_failed', 'cancelled'].includes(order.stage)) clearInterval(timer);
+    async function send(method, path, body) {
+      let response, data;
+      try {
+        response = await fetch(path, {
+          method,
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: body && JSON.stringify(body),
+        });
+        data = await response.json();
+      } catch {
+        element('down').hidden = false;
+        throw new Error('The app does not answer.');
+      }
+      element('down').hidden = true;
+      if (!response.ok) throw new Error(data.message || data.error || response.statusText);
+      return data;
+    }
+
+    function button(label, order, action, body) {
+      const result = document.createElement('button');
+      result.textContent = label;
+      result.onclick = () => send('POST', `/orders/${order.order_id}/${action}`, body).catch((e) => alert(e.message));
+      return result;
+    }
+
+    function line(...parts) {
+      const result = document.createElement('p');
+      result.append(...parts);
+      return result;
+    }
+
+    function code(text) {
+      const result = document.createElement('code');
+      result.textContent = text;
+      return result;
+    }
+
+    function show() {
+      sessionStorage.setItem('orders', JSON.stringify(orders));
+      element('orders').replaceChildren(...orders.map((order) => {
+        const result = document.createElement('article');
+        const stage = document.createElement('strong');
+        stage.textContent = order.stage;
+        result.append(line(stage, ' · order ', code(order.order_id)));
+        if (order.reservation_id) result.append(line('Reservation ', code(order.reservation_id)));
+        if (order.payment_id) result.append(line('Payment ', code(order.payment_id)));
+        if (order.stage === 'awaiting_approval') {
+          result.append(line(
+            button('Approve', order, 'approval', { approved: true }), ' ',
+            button('Reject', order, 'approval', { approved: false }), ' ',
+            button('Cancel the order', order, 'cancellation'),
+          ));
         }
+        return result;
+      }));
+    }
 
-        document.getElementById('place').addEventListener('submit', async (event) => {
-            event.preventDefault();
-            const form = new FormData(event.target);
-            const order = await json('POST', '/orders', {
-                item: form.get('item'),
-                quantity: Number(form.get('quantity')),
-                amount_cents: Math.round(Number(form.get('amount')) * 100),
-            });
-            orderId = order.order_id;
-            document.getElementById('order-id').textContent = orderId;
-            document.getElementById('order').hidden = false;
-            clearInterval(timer);
-            timer = setInterval(refresh, 1000);
-            refresh();
-        });
+    async function refresh() {
+      let changed = false;
+      for (const order of orders.filter(({ stage }) => !FINAL.includes(stage))) {
+        try {
+          const now = await send('GET', `/orders/${order.order_id}`);
+          changed ||= now.stage !== order.stage;
+          Object.assign(order, now);
+        } catch {
+          // The app is stopped, or its worker hasn't taken the order yet. Ask again in a second.
+        }
+      }
+      if (changed) show();
+      setTimeout(refresh, 1000);
+    }
 
-        document.getElementById('decision').addEventListener('click', async (event) => {
-            const { approved, cancel } = event.target.dataset;
-            if (approved === undefined && cancel === undefined) return;
-            const answer = cancel === undefined
-                ? await json('POST', `/orders/${orderId}/approval`, { approved: approved === 'true' })
-                : await json('POST', `/orders/${orderId}/cancellation`);
-            if (!answer.order_id) alert(answer.message);
-            refresh();
+    document.querySelector('form').onsubmit = async (event) => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      try {
+        const { order_id } = await send('POST', '/orders', {
+          item: form.get('item'),
+          quantity: Number(form.get('quantity')),
+          amount_cents: Math.round(Number(form.get('amount')) * 100),
         });
-    </script>
+        orders.unshift({ order_id, stage: 'reserving' });
+        show();
+      } catch (error) {
+        alert(error.message);
+      }
+    };
+
+    show();
+    refresh();
+  </script>
 </body>
 </html>

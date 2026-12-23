@@ -1,7 +1,6 @@
 # go-nethttp
 
-The order-approval scenario on Go's standard library: `net/http` routing and
-`html/template`. Its one dependency is the Durable Workflow Go SDK,
+The order-approval scenario on Go's standard library, with `net/http` routing. Its one dependency is the Durable Workflow Go SDK,
 `go.durable-workflow.com/sdk`. It needs Go 1.26 or newer.
 
 ## Run it

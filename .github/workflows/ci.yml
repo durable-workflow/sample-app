@@ -83,10 +83,23 @@ jobs:
       - name: Run scripts/dev, devcontainer and image security tests
         run: python -m unittest discover -s tests/ci -p 'test_*.py'
 
+  # The way VS Code and Codespaces start it, with the published image.
+  codespace:
+    name: The Codespace starts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install --global --ignore-scripts @devcontainers/cli@0.93.0
+      - run: devcontainer up --workspace-folder .
+      - run: devcontainer exec --workspace-folder . scripts/dev up
+
   target-branch-qualification:
     name: Target branch qualification
     if: always()
-    needs: [go-laravel, go-nethttp, php-laravel, python-django, rust-axum, rust-laravel, typescript-fastify, scaffold, action-policy, repository-tests]
+    needs: [go-laravel, go-nethttp, php-laravel, python-django, rust-axum, rust-laravel, typescript-fastify, scaffold, codespace, action-policy, repository-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

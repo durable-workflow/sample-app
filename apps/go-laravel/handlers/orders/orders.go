@@ -3,7 +3,6 @@ package orders
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -23,10 +22,7 @@ import (
 
 // Index shows the page to place, follow and decide orders.
 func Index(r *web.Request) *web.Response {
-	return web.View("orders", map[string]string{
-		"App":       durable.App,
-		"Threshold": fmt.Sprintf("$%d", durable.ApprovalThresholdCents/100),
-	})
+	return web.View("orders", nil)
 }
 
 type StoreOrder struct {
