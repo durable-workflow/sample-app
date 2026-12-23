@@ -28,31 +28,41 @@ Do you use Laravel with Go or Rust? These two show the SDK's Laravel integration
 | Go | [`go-laravel`](apps/go-laravel) | [Laravel for Go](https://laravel.com/go) | 8001 |
 | Rust | [`rust-laravel`](apps/rust-laravel) | [Laravel for Rust](https://laravel.com/rust) | 8006 |
 
+They compile for four to six minutes the first time on a small Codespace. `rust-axum` takes one minute, and the
+others are ready in seconds.
+
 [What all apps do](apps/README.md) describes the workflow and the HTTP endpoints.
 
 ## Run an app
 
-A Codespace opens with every toolchain installed and the Server already
-running. Elsewhere you need Docker and the app's toolchain; each app's
-README lists it.
+In a Codespace, everything is installed and the Server is running. On your own machine you need Docker and
+the tools that the app's README lists.
+
+**1. Start an app** with its worker, here the one in Python. Outside a Codespace, this starts the Server too:
 
 ```bash
-scripts/dev list              # the apps and their ports
-scripts/dev python-django     # the Server, then the app and its worker
-scripts/dev test rust-axum    # run the shared scenario against an app
-scripts/dev down              # stop the Server (reset also deletes its data)
+scripts/dev python-django
 ```
 
-Open the app's port to place an order. The Server listens on
-<http://localhost:8080>. The Codespace forwards all of these ports.
+**2. Open the app** at the address that the command prints, and place the order that the form suggests.
+It costs $250, so the workflow reserves the lamp and then waits for your approval.
 
-### Watch the workflows in Waterline
+**3. Stop the app** with Ctrl+C while the order waits. This ends the worker as well, as a crash would.
 
-The Server also serves Waterline, the workflow UI, on
-<http://localhost:8080/waterline/>. In a Codespace, open the forwarded port 8080
-and add `/waterline/` to its address. Sign in with the Server token, which is
-`dev-token` here. Choose "Read only for this session" to look around without
-being able to change anything.
+**4. Start it again** with the same command, and approve the order. It is charged and completes. The lamp
+isn't reserved a second time, because the Server has recorded that step.
+
+**5. See each step** in Waterline, the Server's page for workflows. The app links to it. Sign in with the
+token `dev-token`.
+
+An order for the item `declined` shows what happens when a payment fails: the workflow releases the reservation.
+
+```bash
+scripts/dev list              # all apps and their ports
+scripts/dev test rust-axum    # check an app with all kinds of orders
+scripts/dev down              # stop the Server, which keeps its data
+scripts/dev reset             # stop it and delete its data
+```
 
 ## A worker without an SDK
 
@@ -63,6 +73,9 @@ A worker can be written in any language that can speak HTTP.
 scripts/dev scaffold          # the Server, then the bash workers
 scripts/dev test scaffold     # place four orders and check how they end
 ```
+
+These workers need a Server with a few more settings, which `scripts/dev` turns on. If the Quickstart's Server is
+still running, remove it first with `docker rm -f durable-workflow-server`. The other apps work with it.
 
 ## Use your own Server
 
@@ -84,7 +97,7 @@ Codespace run. Each app's package file and lock file pin its SDK.
 
 The Server keeps its data in a Docker volume. When the tuple moves to a Server
 release with a schema change, run `scripts/dev reset` to start empty, or follow
-that release's [schema-upgrade procedure](https://github.com/durable-workflow/server/blob/main/docs/native-crate.md#native-schema-upgrades).
+that release's [schema-upgrade procedure](https://github.com/durable-workflow/server/blob/main/docs/database.md#upgrade-the-schema).
 
 ## More
 

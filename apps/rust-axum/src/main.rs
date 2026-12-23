@@ -31,7 +31,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .cooperative_cancellation(true);
     workflow::register(&mut worker)?;
 
-    // Ctrl+C or SIGTERM stops the server and the worker together.
+    // Ctrl+C or SIGTERM stops the web server first, and then the worker: a request
+    // that asks a workflow for its status still needs the worker for the answer.
     let (stop, stopped) = watch::channel(false);
     tokio::spawn(async move {
         shutdown_signal().await;
@@ -44,12 +45,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config.port, config.task_queue
     );
     let app = routes::router(Arc::new(AppState { client, config }));
-    let server = axum::serve(listener, app).with_graceful_shutdown(wait_for(stopped.clone()));
+    let server = axum::serve(listener, app).with_graceful_shutdown(wait_for(stopped));
+    let (close, closed) = watch::channel(false);
 
     // If either one fails, the other stops too.
     tokio::try_join!(
-        async { server.await.map_err(Box::<dyn std::error::Error>::from) },
-        async { worker.run_until(wait_for(stopped)).await.map_err(Box::from) },
+        async {
+            server.await?;
+            close.send_replace(true);
+            Ok::<_, Box<dyn std::error::Error>>(())
+        },
+        async { worker.run_until(wait_for(closed)).await.map_err(Box::from) },
     )?;
     Ok(())
 }

@@ -3,11 +3,9 @@ package main
 import (
 	"context"
 	"crypto/rand"
-	"embed"
+	_ "embed"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"html/template"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -17,10 +15,8 @@ import (
 	"go.durable-workflow.com/sdk/client"
 )
 
-//go:embed templates
-var templates embed.FS
-
-var page = template.Must(template.ParseFS(templates, "templates/index.html"))
+//go:embed index.html
+var page []byte
 
 type server struct {
 	cfg config
@@ -58,7 +54,7 @@ func serve(ctx context.Context, cfg config) error {
 
 func (s *server) index(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	page.Execute(w, map[string]string{"App": app, "Threshold": fmt.Sprintf("$%d", approvalThresholdCents/100)})
+	w.Write(page)
 }
 
 // placeOrder starts an orders.approval workflow for a new order.

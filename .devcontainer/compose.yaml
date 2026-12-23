@@ -9,7 +9,9 @@
 services:
   workspace:
     image: ${SAMPLE_APP_DEVCONTAINER_IMAGE:-ghcr.io/durable-workflow/sample-app-devcontainer:main}
-    pull_policy: ${SAMPLE_APP_DEVCONTAINER_PULL_POLICY:-always}
+    # Not `always`: the devcontainer tool starts an image that it derives from this
+    # one, and `always` looks for that one in a registry and fails.
+    pull_policy: ${SAMPLE_APP_DEVCONTAINER_PULL_POLICY:-missing}
     init: true
     environment:
       SAMPLE_APP_UID: ${SAMPLE_APP_UID:-}

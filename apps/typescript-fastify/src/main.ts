@@ -24,9 +24,12 @@ const worker = new Worker({
   logger: console,
 });
 
-// Ctrl+C or SIGTERM stops the server and the worker together.
+// Ctrl+C or SIGTERM stops the web server first: a request that asks a workflow
+// for its status still needs the worker for the answer.
 const shutdown = new AbortController();
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => shutdown.abort());
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => void app.close().finally(() => shutdown.abort()));
+}
 
 await app.listen({ host: '0.0.0.0', port: config.port });
 console.log(`typescript-fastify on http://localhost:${config.port}, worker polling ${config.taskQueue}`);
