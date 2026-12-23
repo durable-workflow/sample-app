@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -117,6 +118,8 @@ def expect_steps(order_id: str, *expected: str) -> None:
 
     workflow = f"order-{order_id}"
     run = read("workflows", workflow)["run_id"]
+    if not re.fullmatch(r"[0-9A-Z]{26}", run):
+        raise Failure(f"{workflow} has the run ID {run!r}")
     events = read("workflows", workflow, "runs", run, "history")["events"]
     steps = [event["payload"]["activity_type"] for event in events if event["event_type"] == "ActivityCompleted"]
     expect(steps == list(expected), f"order {order_id} finished the steps {steps}, expected {list(expected)}")
