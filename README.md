@@ -3,26 +3,32 @@
 [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=durable-workflow_sample-app&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=durable-workflow_sample-app)
 [![ci](https://github.com/durable-workflow/sample-app/actions/workflows/ci.yml/badge.svg)](https://github.com/durable-workflow/sample-app/actions/workflows/ci.yml)
 
-Standard apps on popular Go, PHP, Python, Rust and TypeScript stacks, each running its
-workflows on a Durable Workflow Server with that language's SDK.
+The same small order app in Go, PHP, Python, Rust and TypeScript. An order reserves inventory, waits for
+an approval, and charges a payment. The steps run as a workflow on a Durable Workflow Server, so an order
+goes on after a crash.
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/durable-workflow/sample-app?quickstart=1)
 
 ## The apps
 
-Every app implements the same order-approval scenario, so you can compare them.
-The [contract](apps/README.md) describes the scenario, its workflow and its
-HTTP endpoints.
+Take the one in your language:
 
-| Language | App | Stack | Port |
+| Language | App | Framework | Port |
 | --- | --- | --- | --- |
-| Go | [`go-laravel`](apps/go-laravel) | [Laravel for Go](https://laravel.com/go) | 8001 |
-| Go | [`go-nethttp`](apps/go-nethttp) | `net/http` | 8002 |
+| Go | [`go-nethttp`](apps/go-nethttp) | none, only `net/http` | 8002 |
 | PHP | [`php-laravel`](apps/php-laravel) | [Laravel](https://laravel.com) | 8003 |
 | Python | [`python-django`](apps/python-django) | [Django](https://www.djangoproject.com) | 8004 |
 | Rust | [`rust-axum`](apps/rust-axum) | [axum](https://github.com/tokio-rs/axum) | 8005 |
-| Rust | [`rust-laravel`](apps/rust-laravel) | [Laravel for Rust](https://laravel.com/rust) | 8006 |
 | TypeScript | [`typescript-fastify`](apps/typescript-fastify) | [Fastify](https://fastify.dev) | 8007 |
+
+Do you use Laravel with Go or Rust? These two show the SDK's Laravel integration:
+
+| Language | App | Framework | Port |
+| --- | --- | --- | --- |
+| Go | [`go-laravel`](apps/go-laravel) | [Laravel for Go](https://laravel.com/go) | 8001 |
+| Rust | [`rust-laravel`](apps/rust-laravel) | [Laravel for Rust](https://laravel.com/rust) | 8006 |
+
+[What all apps do](apps/README.md) describes the workflow and the HTTP endpoints.
 
 ## Run an app
 
@@ -51,16 +57,12 @@ being able to change anything.
 ## A worker without an SDK
 
 A worker can be written in any language that can speak HTTP.
-[`scaffold/`](scaffold) shows one in bash, curl and jq, made with `dw scaffold`.
-It runs the part of the order scenario that needs no approval.
+[`scaffold/`](scaffold) runs the same order with bash, curl and jq, made with `dw scaffold`.
 
 ```bash
 scripts/dev scaffold          # the Server, then the bash workers
 scripts/dev test scaffold     # place four orders and check how they end
 ```
-
-See [Workers and clients without an SDK](https://durable-workflow.com/docs/polyglot/cli-reference/#scaffold)
-in the documentation.
 
 ## Use your own Server
 
@@ -78,7 +80,7 @@ scripts/dev go-nethttp
 
 [`polyglot/qualified-artifact-tuple.json`](polyglot/qualified-artifact-tuple.json)
 pins the Server image by digest and the `dw` CLI that `scripts/dev` and the
-Codespace run. Each app pins its SDK in its own lock file.
+Codespace run. Each app's package file and lock file pin its SDK.
 
 The Server keeps its data in a Docker volume. When the tuple moves to a Server
 release with a schema change, run `scripts/dev reset` to start empty, or follow
@@ -87,8 +89,6 @@ that release's [schema-upgrade procedure](https://github.com/durable-workflow/se
 ## More
 
 - [Durable Workflow documentation](https://durable-workflow.com/docs/introduction/)
-- The cross-SDK conformance experiments now live in
-  [`durable-workflow/.github` `conformance/polyglot`](https://github.com/durable-workflow/.github/tree/main/conformance/polyglot).
 - The Laravel 12 / Durable Workflow 1.x sample remains on the
   [`Laravel-12` branch](https://github.com/durable-workflow/sample-app/tree/Laravel-12).
 
