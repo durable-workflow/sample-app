@@ -106,14 +106,10 @@ func (s *server) showOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	var view OrderView
 	cancelled := description.Status == dw.RunStatusCancelled // a cancelled run has no result
-	if !description.Closed || cancelled {
+	if description.Closed && !cancelled {
+		view, err = run.Result(r.Context())
+	} else {
 		view, err = client.Query(r.Context(), run, status, dw.Unit{})
-	}
-	if (description.Closed && !cancelled) || err != nil {
-		// The run has closed, possibly just after Describe, so read its result.
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		view, err = run.Result(ctx)
 	}
 	if err != nil {
 		serverError(w, err)
@@ -183,14 +179,15 @@ func writeJSON(w http.ResponseWriter, code int, body any) {
 // order's run has closed.
 func closedOrServerError(w http.ResponseWriter, err error) {
 	var refusal *client.Error
-	if errors.As(err, &refusal) && refusal.StatusCode == http.StatusConflict {
+	if errors.As(err, &refusal) && refusal.Code == "run_not_active" {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "order is already closed"})
 		return
 	}
 	serverError(w, err)
 }
 
+// serverError answers with what the Server said.
 func serverError(w http.ResponseWriter, err error) {
 	slog.Error("durable workflow request failed", "error", err)
-	writeJSON(w, http.StatusBadGateway, map[string]string{"error": "the workflow server could not handle the request"})
+	writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 }

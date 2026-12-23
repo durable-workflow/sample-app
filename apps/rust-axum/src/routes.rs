@@ -149,7 +149,7 @@ impl From<Error> for AppError {
     fn from(error: Error) -> Self {
         match error {
             Error::Http { status, .. } if status.as_u16() == 404 => Self::NotFound,
-            Error::Http { status, .. } if status.as_u16() == 409 => Self::Closed,
+            Error::Http { body, .. } if body.contains("run_not_active") => Self::Closed,
             Error::QueryFailed(failure) if failure.status == 404 => Self::NotFound,
             error => Self::Failed(error.to_string()),
         }

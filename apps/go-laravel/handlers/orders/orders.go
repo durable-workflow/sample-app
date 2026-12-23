@@ -1,7 +1,6 @@
 package orders
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -81,17 +80,13 @@ func Show(r *web.Request) *web.Response {
 	}
 	var view durable.OrderView
 	cancelled := description.Status == dw.RunStatusCancelled // a cancelled run has no result
-	if !description.Closed || cancelled {
+	if description.Closed && !cancelled {
+		view, err = run.Result(r)
+	} else {
 		view, err = client.Query(r, run, durable.Status, dw.Unit{})
 	}
-	if (description.Closed && !cancelled) || err != nil {
-		// The run has closed, possibly just after Describe, so read its result.
-		ctx, cancel := context.WithTimeout(r, 10*time.Second)
-		defer cancel()
-		view, err = run.Result(ctx)
-	}
 	if err != nil {
-		return web.Fail(err)
+		return refused(err)
 	}
 	return web.JSON(view)
 }
@@ -115,7 +110,7 @@ func Approve(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := client.Signal(r, run, durable.Approval, durable.Decision{Approved: *form.Approved}); err != nil {
-		return closedOrFail(err)
+		return refused(err)
 	}
 	return web.JSON(map[string]any{
 		"order_id": r.PathValue("order"), "approved": *form.Approved,
@@ -130,19 +125,19 @@ func Cancel(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if _, err := run.RequestCancellation(r, client.CancellationOptions{}); err != nil {
-		return closedOrFail(err)
+		return refused(err)
 	}
 	return web.JSON(map[string]string{"order_id": r.PathValue("order")}).WithStatus(http.StatusAccepted)
 }
 
-// closedOrFail is a 409 when the Server refused a request because the order's
-// run has closed.
-func closedOrFail(err error) *web.Response {
+// refused is a 409 when the Server refused a request because the order's run has
+// closed. Any other answer of the Server is shown as it is.
+func refused(err error) *web.Response {
 	var refusal *client.Error
-	if errors.As(err, &refusal) && refusal.StatusCode == http.StatusConflict {
+	if errors.As(err, &refusal) && refusal.Code == "run_not_active" {
 		return web.Abortf(http.StatusConflict, "order is already closed")
 	}
-	return web.Fail(err)
+	return web.Abortf(http.StatusBadGateway, "%v", err)
 }
 
 // selectWorkflow finds the order in the route, then its workflow's current
