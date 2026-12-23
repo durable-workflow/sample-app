@@ -63,15 +63,8 @@ type orderState struct {
 type stateKey struct{}
 
 // activityOptions apply to every activity. A worker can be killed in the middle of
-// one. The Server then starts it again after the time limit. Without a retry
-// policy, the order would fail.
-var activityOptions = workflow.ActivityOptions{
-	StartToCloseTimeout: 30 * time.Second,
-	RetryPolicy: &workflow.ActivityRetryPolicy{
-		MaxAttempts: 5,
-		Backoff:     []time.Duration{2 * time.Second},
-	},
-}
+// one. The Server then starts it again after this time limit.
+var activityOptions = workflow.ActivityOptions{StartToCloseTimeout: 30 * time.Second}
 
 // approveOrder is the workflow. Each activity call and the approval wait are
 // recorded by the Server, so a restarted worker resumes where it stopped.

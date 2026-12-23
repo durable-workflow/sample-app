@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use durable_workflow::{
-    ActivityContext, ActivityError, ActivityOptions, ActivityRetryPolicy, Error, Result, Saga,
-    Uuid, Worker, WorkflowContext, WorkflowInstance, json,
+    ActivityContext, ActivityError, ActivityOptions, Error, Result, Saga, Uuid, Worker,
+    WorkflowContext, WorkflowInstance, json,
 };
 use serde::{Deserialize, Serialize};
 
@@ -67,11 +67,9 @@ pub fn register(worker: &mut Worker) -> Result<()> {
 }
 
 /// A worker can be killed in the middle of an activity. The Server then starts the
-/// activity again after its time limit. Without a retry policy, the order would fail.
+/// activity again after this time limit.
 fn activity_options() -> ActivityOptions {
-    ActivityOptions::new()
-        .start_to_close_timeout(Duration::from_secs(30))
-        .retry_policy(ActivityRetryPolicy::new(5).backoff_intervals([Duration::from_secs(2)]))
+    ActivityOptions::new().start_to_close_timeout(Duration::from_secs(30))
 }
 
 async fn approve_order(

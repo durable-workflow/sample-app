@@ -4,18 +4,15 @@ Workflow code is replayed from history, so it stays deterministic: side effects
 go through activities, and waiting goes through the Server's durable timers.
 """
 
-from durable_workflow import ActivityRetryPolicy, workflow
+from durable_workflow import workflow
 from durable_workflow.errors import ActivityFailed, WorkflowCancelled
 
 APP = "python-django"
 APPROVAL_THRESHOLD_CENTS = 10_000
 
 # A worker can be killed in the middle of an activity. The Server then starts the
-# activity again after its time limit. Without a retry policy, the order would fail.
-ACTIVITY_OPTIONS = {
-    "start_to_close_timeout": 30,
-    "retry_policy": ActivityRetryPolicy(max_attempts=5, backoff_seconds=[2]),
-}
+# activity again after this time limit.
+ACTIVITY_OPTIONS = {"start_to_close_timeout": 30}
 
 
 @workflow.defn(name="orders.approval")
