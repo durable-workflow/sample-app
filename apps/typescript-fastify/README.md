@@ -2,8 +2,8 @@
 
 A [Fastify](https://fastify.dev) 5 app that runs the shared order-approval
 scenario with the Durable Workflow TypeScript SDK,
-[`@durable-workflow/sdk`](https://www.npmjs.com/package/@durable-workflow/sdk)
-0.5.5. One Node.js process serves the page and the JSON endpoints and runs the
+[`@durable-workflow/sdk`](https://www.npmjs.com/package/@durable-workflow/sdk).
+One Node.js process serves the page and the JSON endpoints and runs the
 worker. Orders live in their workflows, so there is no database. Node.js runs
 the TypeScript files directly, so there is no build step.
 

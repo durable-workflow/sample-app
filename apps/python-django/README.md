@@ -2,7 +2,7 @@
 
 A [Django](https://www.djangoproject.com) 5.2 project that runs the shared
 order-approval scenario with the Durable Workflow Python SDK,
-[`durable-workflow`](https://pypi.org/project/durable-workflow/) 2.59.0.
+[`durable-workflow`](https://pypi.org/project/durable-workflow/).
 Django serves the page and the JSON endpoints; a management command runs the
 worker. Orders live in their workflows, so there is no database.
 
