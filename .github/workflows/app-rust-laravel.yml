@@ -35,7 +35,7 @@ jobs:
       - name: Verify Node before running application tooling
         run: node docker/verify-node-trust.mjs
 
-      # Laravel for Rust 0.4 needs Rust 1.99 or later.
+      # Laravel for Rust 0.5 needs Rust 1.99 or later.
       - name: Install Rust 1.99
         run: |
           rustup toolchain install 1.99.0 --profile minimal
