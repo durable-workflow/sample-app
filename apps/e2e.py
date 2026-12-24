@@ -2,6 +2,9 @@
 
 Usage: python3 -I apps/e2e.py http://localhost:8005 --app rust-axum --approval-timeout 8
 
+It also reads each order's history from the Server at DURABLE_WORKFLOW_SERVER_URL,
+because only the history proves that an order was charged once or released.
+
 Standard library only, so it runs anywhere the apps do.
 """
 
@@ -9,13 +12,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any
 
 STAGES = {"reserving", "awaiting_approval", "charging", "completed", "rejected", "expired", "payment_failed", "cancelled"}
+RESERVE, CHARGE, RELEASE = "orders.reserve_inventory", "orders.charge_payment", "orders.release_inventory"
+JSON = "application/json"
 FINAL = {"completed", "rejected", "expired", "payment_failed", "cancelled"}
 
 
@@ -26,9 +34,9 @@ class Failure(Exception):
 def request(base: str, method: str, path: str, body: Any = None) -> tuple[int, Any]:
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(base + path, data=data, method=method)
-    req.add_header("Accept", "application/json")
+    req.add_header("Accept", JSON)
     if data is not None:
-        req.add_header("Content-Type", "application/json")
+        req.add_header("Content-Type", JSON)
     try:
         with urllib.request.urlopen(req, timeout=30) as response:
             status, raw, kind = response.status, response.read(), response.headers.get("Content-Type", "")
@@ -93,6 +101,30 @@ def wait_for(base: str, order_id: str, app: str, stages: set[str], seconds: floa
     raise Failure(f"order {order_id} stayed {current.get('stage')!r}, expected {sorted(stages)} within {seconds:.0f}s")
 
 
+def expect_steps(order_id: str, *expected: str) -> None:
+    """The order's activities that finished, in their order, as its history has them."""
+    server = os.environ.get("DURABLE_WORKFLOW_SERVER_URL", "http://localhost:8080").rstrip("/")
+
+    def read(*path: str) -> Any:
+        url = "/".join([server, "api", *(urllib.parse.quote(part, safe="") for part in path)])
+        req = urllib.request.Request(url, headers={
+            "Accept": JSON,
+            "Authorization": "Bearer " + os.environ.get("DURABLE_WORKFLOW_AUTH_TOKEN", "dev-token"),
+            "X-Namespace": os.environ.get("DURABLE_WORKFLOW_NAMESPACE", "default"),
+            "X-Durable-Workflow-Control-Plane-Version": "2",
+        })
+        with urllib.request.urlopen(req, timeout=30) as response:
+            return json.load(response)
+
+    workflow = f"order-{order_id}"
+    run = read("workflows", workflow)["run_id"]
+    if not re.fullmatch(r"[0-9A-Z]{26}", run):
+        raise Failure(f"{workflow} has the run ID {run!r}")
+    events = read("workflows", workflow, "runs", run, "history")["events"]
+    steps = [event["payload"]["activity_type"] for event in events if event["event_type"] == "ActivityCompleted"]
+    expect(steps == list(expected), f"order {order_id} finished the steps {steps}, expected {list(expected)}")
+
+
 def decide(base: str, order_id: str, approved: bool) -> None:
     status, body = request(base, "POST", f"/orders/{order_id}/approval", {"approved": approved})
     expect(status == 202, f"approval returned {status}: {body}")
@@ -120,6 +152,7 @@ def run(base: str, app: str, approval_timeout: float) -> None:
     small = place(base, 2500)
     done = wait_for(base, small, app, {"completed"}, 60)
     expect(done["reservation_id"] and done["payment_id"], f"a small order completes with both IDs: {done}")
+    expect_steps(small, RESERVE, CHARGE)
     print(f"small order completed: {small}")
 
     approved = place(base, 25000)
@@ -127,6 +160,7 @@ def run(base: str, app: str, approval_timeout: float) -> None:
     decide(base, approved, True)
     done = wait_for(base, approved, app, {"completed"}, 60)
     expect(done["reservation_id"] and done["payment_id"], f"an approved order completes with both IDs: {done}")
+    expect_steps(approved, RESERVE, CHARGE)
     print(f"approved order completed: {approved}")
 
     rejected = place(base, 25000)
@@ -134,17 +168,20 @@ def run(base: str, app: str, approval_timeout: float) -> None:
     decide(base, rejected, False)
     done = wait_for(base, rejected, app, {"rejected"}, 60)
     expect(done["reservation_id"] and done["payment_id"] is None, f"a rejected order is not charged: {done}")
+    expect_steps(rejected, RESERVE, RELEASE)
     print(f"rejected order released: {rejected}")
 
     expired = place(base, 25000)
     wait_for(base, expired, app, {"awaiting_approval"}, 60)
     done = wait_for(base, expired, app, {"expired"}, approval_timeout + 60)
     expect(done["payment_id"] is None, f"an expired order is not charged: {done}")
+    expect_steps(expired, RESERVE, RELEASE)
     print(f"unapproved order expired: {expired}")
 
     declined = place(base, 2500, item="declined")
     done = wait_for(base, declined, app, {"payment_failed"}, 60)
     expect(done["reservation_id"] and done["payment_id"] is None, f"a declined order has no payment: {done}")
+    expect_steps(declined, RESERVE, RELEASE)
     print(f"declined order released: {declined}")
 
     cancelled = place(base, 25000)
@@ -156,6 +193,7 @@ def run(base: str, app: str, approval_timeout: float) -> None:
     wait_until_closed(base, cancelled)
     done = view(base, cancelled, app)
     expect(done["stage"] == "cancelled", f"the view of a cancelled order changed when it closed: {done}")
+    expect_steps(cancelled, RESERVE, RELEASE)
     print(f"cancelled order released: {cancelled}")
 
     for method, path, body in (

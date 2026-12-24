@@ -8,7 +8,7 @@ use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use durable_workflow::{Client, CooperativeCancellationOptions, Error, Uuid, Value, json};
+use durable_workflow::{CancelOptions, Client, Error, Uuid, Value, json};
 use serde::Deserialize;
 
 use crate::config::Config;
@@ -87,10 +87,13 @@ async fn show_order(
             AppError::Failed(format!("order {order_id} ended {:?}", workflow.status))
         });
     }
-    let view = state
+    let mut view = state
         .client
         .query_workflow(&workflow_id, "status", json!([]))
         .await?;
+    if workflow.is_terminal() {
+        view["stage"] = json!("cancelled");
+    }
     Ok(Json(view))
 }
 
@@ -118,18 +121,15 @@ async fn decide(
     Ok((StatusCode::ACCEPTED, Json(body)).into_response())
 }
 
-/// Asks the workflow to cancel. It receives the request where it waits, and
-/// releases the inventory before it ends.
+/// Cancels the workflow. It learns of it where it waits, and releases the
+/// inventory before it ends.
 async fn cancel(
     State(state): State<Arc<AppState>>,
     Path(order_id): Path<String>,
 ) -> Result<Response, AppError> {
     state
         .client
-        .request_workflow_cancellation(
-            &workflow_id(&order_id),
-            CooperativeCancellationOptions::new(),
-        )
+        .cancel_workflow(&workflow_id(&order_id), CancelOptions::new())
         .await?;
     Ok((StatusCode::ACCEPTED, Json(json!({ "order_id": order_id }))).into_response())
 }
@@ -150,6 +150,10 @@ impl From<Error> for AppError {
         match error {
             Error::Http { status, .. } if status.as_u16() == 404 => Self::NotFound,
             Error::Http { body, .. } if body.contains("run_not_active") => Self::Closed,
+            Error::WorkflowCommandRejected(refusal) if refusal.status == 404 => Self::NotFound,
+            Error::WorkflowCommandRejected(refusal) if refusal.reason == "run_not_active" => {
+                Self::Closed
+            }
             Error::QueryFailed(failure) if failure.status == 404 => Self::NotFound,
             error => Self::Failed(error.to_string()),
         }

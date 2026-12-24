@@ -1,4 +1,4 @@
-use durable_workflow_laravel::durable_workflow::{self, CooperativeCancellationOptions, Uuid};
+use durable_workflow_laravel::durable_workflow::{self, Uuid};
 use durable_workflow_laravel::{DurableWorkflow, StartOptions};
 use laravel::config::Section;
 use laravel::prelude::*;
@@ -62,7 +62,10 @@ pub async fn show(
         return Ok(Json(result));
     }
 
-    let view = workflow.query("status", ()).await.map_err(refusal_or)?;
+    let mut view: Value = workflow.query("status", ()).await.map_err(refusal_or)?;
+    if description.is_terminal() {
+        view["stage"] = "cancelled".into();
+    }
     Ok(Json(view))
 }
 
@@ -94,18 +97,12 @@ pub async fn approve(
     ))
 }
 
-/// Ask the workflow to cancel. It receives the request where it waits, and releases the inventory
-/// before it ends.
+/// Cancel the workflow. It learns of it where it waits, and releases the inventory before it ends.
 pub async fn cancel(
     workflows: Inject<DurableWorkflow>,
     Params(order_id): Params<String>,
 ) -> laravel::Result<(StatusCode, Json<Value>)> {
-    let workflow = workflows.workflow(workflow_id(&order_id));
-    let handle = workflow.handle().expect("the facade is backed by a Server");
-    handle
-        .request_cancellation(CooperativeCancellationOptions::new())
-        .await
-        .map_err(refusal_or)?;
+    workflows.cancel(&workflow_id(&order_id), None).await.map_err(refusal_or)?;
 
     Ok((StatusCode::ACCEPTED, Json(json!({ "order_id": order_id }))))
 }
@@ -121,6 +118,10 @@ fn refusal_or(error: impl Into<durable_workflow_laravel::Error>) -> laravel::Err
     match error.sdk() {
         Some(durable_workflow::Error::Http { status, .. }) if status.as_u16() == 404 => laravel::abort(404),
         Some(durable_workflow::Error::Http { body, .. }) if body.contains("run_not_active") => {
+            laravel::abort_with(409, "order is already closed")
+        }
+        Some(durable_workflow::Error::WorkflowCommandRejected(refusal)) if refusal.status == 404 => laravel::abort(404),
+        Some(durable_workflow::Error::WorkflowCommandRejected(refusal)) if refusal.reason == "run_not_active" => {
             laravel::abort_with(409, "order is already closed")
         }
         Some(durable_workflow::Error::QueryFailed(failure)) if failure.status == 404 => laravel::abort(404),

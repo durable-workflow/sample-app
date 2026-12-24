@@ -64,7 +64,8 @@ export async function routes(app: FastifyInstance, { client }: { client: Client 
   app.get<{ Params: { orderId: string } }>('/orders/:orderId', async (request) => {
     const order = workflow(request.params.orderId);
     const { isTerminal, status: state } = await order.describe();
-    return isTerminal && state !== 'cancelled' ? order.result() : order.query(status);
+    if (state === 'cancelled') return { ...(await order.query(status)), stage: 'cancelled' };
+    return isTerminal ? order.result() : order.query(status);
   });
 
   app.post<{ Params: { orderId: string }; Body: { approved: boolean } }>(
@@ -82,7 +83,7 @@ export async function routes(app: FastifyInstance, { client }: { client: Client 
   // inventory before it ends.
   app.post<{ Params: { orderId: string } }>('/orders/:orderId/cancellation', async (request, reply) => {
     const { orderId } = request.params;
-    await workflow(orderId).requestCancellation();
+    await workflow(orderId).cancel();
     return reply.code(202).send({ order_id: orderId });
   });
 }

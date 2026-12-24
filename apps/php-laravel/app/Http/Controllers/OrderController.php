@@ -47,6 +47,9 @@ class OrderController extends Controller
         // result. A cancelled one has no result, and still answers the query.
         $run = $workflow->describe();
         $order = $run->isTerminal && $run->status !== 'cancelled' ? $workflow->result() : $workflow->query('status');
+        if ($run->status === 'cancelled') {
+            $order['stage'] = 'cancelled';
+        }
 
         return response()->json($order);
     }
@@ -67,7 +70,7 @@ class OrderController extends Controller
      */
     public function cancel(string $orderId): JsonResponse
     {
-        $this->workflows->handle(OrderApprovalWorkflow::class, "order-{$orderId}")->requestCancellation();
+        $this->workflows->handle(OrderApprovalWorkflow::class, "order-{$orderId}")->cancel();
 
         return response()->json(['order_id' => $orderId], 202);
     }

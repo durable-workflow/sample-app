@@ -24,7 +24,8 @@ class OrderActivities
     public function chargePayment(ActivityContext $context, array $order): string
     {
         if ($order['item'] === 'declined') {
-            // Trying again won't help, so the activity fails at the first attempt.
+            // A declined card stays declined, so say that trying again won't help.
+            // Any other error is tried again until the activity succeeds.
             throw ActivityFailure::nonRetryable('PaymentDeclined', 'The card was declined.');
         }
 

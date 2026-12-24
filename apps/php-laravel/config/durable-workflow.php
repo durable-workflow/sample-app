@@ -17,10 +17,5 @@ return [
         App\Activities\OrderActivities::class,
     ],
 
-    // Delivers a cancellation request to the workflow, so it can clean up.
-    'worker' => [
-        'cooperative_cancellation' => true,
-    ],
-
     'poll_timeout_seconds' => env('DURABLE_WORKFLOW_POLL_TIMEOUT_SECONDS', 5),
 ];

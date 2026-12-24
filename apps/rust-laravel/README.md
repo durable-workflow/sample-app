@@ -1,6 +1,6 @@
 # rust-laravel
 
-A [Laravel for Rust](https://laravel.com/rust) 0.4 app that runs the shared
+A [Laravel for Rust](https://laravel.com/rust) 0.5 app that runs the shared
 order-approval scenario with the Durable Workflow Rust SDK,
 [`durable-workflow`](https://crates.io/crates/durable-workflow), through
 its Laravel integration,

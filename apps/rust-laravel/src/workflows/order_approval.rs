@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use durable_workflow_laravel::durable_workflow::{
-    ActivityError, ActivityOptions, ActivityRetryPolicy, Error, Result, Saga, Uuid, WorkflowInstance, json,
+    ActivityError, ActivityOptions, Error, Result, Saga, Uuid, WorkflowInstance, json,
 };
 use durable_workflow_laravel::prelude::*;
 use laravel::Application;
@@ -37,7 +37,6 @@ pub enum Stage {
     Rejected,
     Expired,
     PaymentFailed,
-    Cancelled,
 }
 
 /// What the `status` query and the workflow result return.
@@ -51,10 +50,7 @@ pub struct OrderView {
 }
 
 /// Registers the workflow and its activities on the worker that `durable-workflow:work` runs.
-pub fn register(worker: Worker, app: &Application) -> Result<Worker> {
-    // Delivers a cancellation request to the workflow, so it can clean up.
-    let mut worker = worker.cooperative_cancellation(true);
-
+pub fn register(mut worker: Worker, app: &Application) -> Result<Worker> {
     // A replayed workflow keeps its state in a `WorkflowInstance`. The worker rebuilds that
     // state from history to answer the `status` query.
     worker.register_typed_replayed_workflow(WORKFLOW_TYPE, OrderView::default, approve_order);
@@ -73,11 +69,9 @@ pub fn register(worker: Worker, app: &Application) -> Result<Worker> {
 }
 
 /// A worker can be killed in the middle of an activity. The Server then starts the
-/// activity again after its time limit. Without a retry policy, the order would fail.
+/// activity again after this time limit.
 fn activity_options() -> ActivityOptions {
-    ActivityOptions::new()
-        .start_to_close_timeout(Duration::from_secs(30))
-        .retry_policy(ActivityRetryPolicy::new(5).backoff_intervals([Duration::from_secs(2)]))
+    ActivityOptions::new().start_to_close_timeout(Duration::from_secs(30))
 }
 
 async fn approve_order(ctx: WorkflowContext, order: Order, view: WorkflowInstance<OrderView>) -> Result<OrderView> {
@@ -96,17 +90,15 @@ async fn approve_order(ctx: WorkflowContext, order: Order, view: WorkflowInstanc
     // Undo the finished steps. `compensate` returns the failure it was given,
     // or its own when a step can't be undone.
     let failure = saga.compensate(failure).await;
-    match &failure {
-        Error::ActivityFailed(charge) if charge.activity_type.as_deref() == Some("orders.charge_payment") => {
-            return view.update(|view| {
-                view.stage = Stage::PaymentFailed;
-                view.clone()
-            });
-        }
-        // Returned below, so the run closes as cancelled.
-        Error::CooperativeCancellationRequested(_) => view.update(|view| view.stage = Stage::Cancelled)?,
-        _ => {}
+    if let Error::ActivityFailed(charge) = &failure
+        && charge.activity_type.as_deref() == Some("orders.charge_payment")
+    {
+        return view.update(|view| {
+            view.stage = Stage::PaymentFailed;
+            view.clone()
+        });
     }
+    // When the order is cancelled, the run closes as cancelled.
     Err(failure)
 }
 
@@ -182,7 +174,8 @@ async fn reserve_inventory(_ctx: ActivityContext, order: Order) -> laravel::Resu
 
 async fn charge_payment(_ctx: ActivityContext, order: Order) -> laravel::Result<String> {
     if order.item == "declined" {
-        // Trying again won't help, so the activity fails at the first attempt.
+        // A declined card stays declined, so say that trying again won't help.
+        // Any other error is tried again until the activity succeeds.
         let declined = ActivityError::new("PaymentDeclined", "the card was declined").non_retryable(true);
         return Err(Error::from(declined).into());
     }

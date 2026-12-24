@@ -2,7 +2,6 @@
 
 import {
   ActivityFailure,
-  CancelledError,
   defineActivity,
   defineQuery,
   defineSignal,
@@ -31,8 +30,8 @@ export interface OrderView {
 }
 
 // A worker can be killed in the middle of an activity. The Server then starts the
-// activity again after its time limit. Without a retry policy, the order would fail.
-const activityOptions = { startToCloseTimeout: 30, retryPolicy: { maxAttempts: 5, backoffSeconds: [2] } };
+// activity again after this time limit.
+const activityOptions = { startToCloseTimeout: 30 };
 
 export const reserveInventory = defineActivity<[order: Order], string>('orders.reserve_inventory', activityOptions);
 export const chargePayment = defineActivity<[order: Order], string>('orders.charge_payment', activityOptions);
@@ -84,8 +83,7 @@ export const approveOrder = defineWorkflow(
         view.stage = 'payment_failed';
         return view;
       }
-      // Rethrown after the cleanup, so the run closes as cancelled.
-      if (failure instanceof CancelledError) view.stage = 'cancelled';
+      // When the order is cancelled, the run closes as cancelled after the cleanup.
       throw failure;
     }
   },

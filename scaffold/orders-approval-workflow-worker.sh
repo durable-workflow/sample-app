@@ -4,7 +4,7 @@
 #   dw server:start-dev      # in another terminal, for a local Server
 #   ./orders-approval-workflow-worker.sh
 #
-# Needs Durable Workflow Server 3.74.0 or later, bash, curl, and jq 1.7 or later.
+# Needs Durable Workflow Server 3.77.1 or later, bash, curl, and jq 1.7 or later.
 # Set DURABLE_WORKFLOW_SERVER_URL, DURABLE_WORKFLOW_AUTH_TOKEN and
 # DURABLE_WORKFLOW_NAMESPACE to connect to a Server other than the local one.
 # That Server needs these settings, which are off by default:
@@ -41,11 +41,11 @@ QUEUE='orders-scaffold'
 # takes. A signal that arrives before its step isn't lost. The result of
 # sleep_seconds is null, so count the results to see which steps are done.
 #
-# max_attempts in retry_policy says how often an activity is tried. Use 1 for
-# work that must not happen twice, such as a payment. With
-# heartbeat_timeout, a worker that was killed is noticed after that many seconds,
-# and without it after about five minutes. When an activity fails for good, the
-# workflow fails with its message.
+# An activity is tried until it succeeds or gives up. When it gives up, the
+# workflow fails with its message. For work that must not happen twice, add
+# "retry_policy": {"max_attempts": 1} to its step. With heartbeat_timeout, a
+# worker that was killed is noticed after that many seconds, and without it after
+# about five minutes.
 #
 # Decide only from $1, and finish within seconds. Leave the real work, such as
 # HTTP requests, to activities. handle() runs again for the steps that are done,
@@ -126,7 +126,7 @@ do_task() {
 
   if jq -e .cancelled <<<"$state" >/dev/null; then
     deliver_cancellation || return
-    step='{"fail": "The run was cancelled."}'
+    step='{"cancelled": "The run was cancelled."}'
   elif jq -e .waiting <<<"$state" >/dev/null; then
     # Something else woke the workflow while its step runs.
     persist POST "$path/fail" < <(jq -nc --argjson fence "$fence" '$fence + {failure:
@@ -157,6 +157,8 @@ do_task() {
       elif has("sleep_seconds") then {type: "start_timer", delay_seconds: .sleep_seconds}
       elif has("complete") then {type: "complete_workflow", result: (.complete | envelope)}
       elif has("fail") then {type: "fail_workflow", message: .fail}
+      # The mark says that nothing went wrong while the run ended.
+      elif has("cancelled") then {type: "fail_workflow", message: .cancelled, failure: {interruption: "cancellation"}}
       else error("not a step") end
     | {commands: [.]}' <<<"$step") || { retry_task "handle() must print one step: activity, signal, sleep_seconds, complete or fail."; return; }
 
