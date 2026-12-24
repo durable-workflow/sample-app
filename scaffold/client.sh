@@ -9,7 +9,7 @@
 #
 # start, signal and update take a JSON array of arguments. message takes one value.
 #
-# Needs Durable Workflow Server 3.77.0 or later, bash, curl, and jq 1.7 or later.
+# Needs Durable Workflow Server 3.77.1 or later, bash, curl, and jq 1.7 or later.
 # Set DURABLE_WORKFLOW_SERVER_URL, DURABLE_WORKFLOW_AUTH_TOKEN and
 # DURABLE_WORKFLOW_NAMESPACE to connect to a Server other than the local one.
 # start and result work on any such Server. The other commands each need a setting,
