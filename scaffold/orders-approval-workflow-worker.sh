@@ -126,7 +126,7 @@ do_task() {
 
   if jq -e .cancelled <<<"$state" >/dev/null; then
     deliver_cancellation || return
-    step='{"fail": "The run was cancelled."}'
+    step='{"cancelled": "The run was cancelled."}'
   elif jq -e .waiting <<<"$state" >/dev/null; then
     # Something else woke the workflow while its step runs.
     persist POST "$path/fail" < <(jq -nc --argjson fence "$fence" '$fence + {failure:
@@ -157,6 +157,8 @@ do_task() {
       elif has("sleep_seconds") then {type: "start_timer", delay_seconds: .sleep_seconds}
       elif has("complete") then {type: "complete_workflow", result: (.complete | envelope)}
       elif has("fail") then {type: "fail_workflow", message: .fail}
+      # The mark says that nothing went wrong while the run ended.
+      elif has("cancelled") then {type: "fail_workflow", message: .cancelled, failure: {interruption: "cancellation"}}
       else error("not a step") end
     | {commands: [.]}' <<<"$step") || { retry_task "handle() must print one step: activity, signal, sleep_seconds, complete or fail."; return; }
 
