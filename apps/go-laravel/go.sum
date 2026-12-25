@@ -59,8 +59,8 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/zeebo/xxh3 v1.1.0 h1:s7DLGDK45Dyfg7++yxI0khrfwq9661w9EN78eP/UZVs=
 github.com/zeebo/xxh3 v1.1.0/go.mod h1:IisAie1LELR4xhVinxWS5+zf1lA4p0MW4T+w+W07F5s=
-go.durable-workflow.com/sdk v1.27.0 h1:lobQBg16vWMegpR/8NNnN+4KNO1ILN+u3ejpRNBb1DM=
-go.durable-workflow.com/sdk v1.27.0/go.mod h1:Bt7+2PutRA/Oj/BwNfm8UJm9jr/SwIaatTJGzqqRu6g=
+go.durable-workflow.com/sdk v1.28.0 h1:qOI6EPY9ULYWy4Mq1D9ddjUAyQ6b7Jy3bby3delUlc4=
+go.durable-workflow.com/sdk v1.28.0/go.mod h1:Bt7+2PutRA/Oj/BwNfm8UJm9jr/SwIaatTJGzqqRu6g=
 go.durable-workflow.com/sdk/integrations/laravel v0.15.0 h1:xsenogWVannwrSirRNtgtitBMufvBnDaCSR4jENzzOg=
 go.durable-workflow.com/sdk/integrations/laravel v0.15.0/go.mod h1:osOHHV/GbyizQwzHJ2MeXO/AFUciyF92qnLEAiJ6Qcs=
 go.durable-workflow.com/sdk/workflowtest v1.19.23 h1:pqb6f+mRE6dPSXXt2lix2b9Jc3PUvSbWxUza42nSBK4=
