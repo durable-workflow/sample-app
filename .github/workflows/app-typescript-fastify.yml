@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   e2e:
@@ -27,6 +28,13 @@ jobs:
       - name: Verify Node before running application tooling
         run: node docker/verify-node-trust.mjs
 
+      - name: Load the unreleased Server
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/unreleased.sh image
+      - name: Use the unreleased SDK
+        run: scripts/ci/unreleased.sh sdk typescript-fastify
+
       - name: Typecheck the app
         working-directory: apps/typescript-fastify
         run: |
@@ -38,6 +46,12 @@ jobs:
           # Same tag and digest as the tuple's Docker Hub image.
           SAMPLE_APP_SERVER_REPOSITORY: ghcr.io/durable-workflow/server
         run: scripts/dev test typescript-fastify
+
+      - name: Follow the README's steps
+        timeout-minutes: 6
+        if: always()
+        run: |
+          python3 scripts/ci/readme_steps.py typescript-fastify 8007
 
       - name: Remove the Server
         if: always()

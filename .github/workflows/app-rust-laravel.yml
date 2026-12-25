@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   e2e:
@@ -53,6 +54,13 @@ jobs:
           key: app-rust-laravel-${{ github.event_name }}-${{ runner.os }}-rust-1.99.0-${{ hashFiles('apps/rust-laravel/Cargo.lock') }}
           restore-keys: app-rust-laravel-${{ github.event_name }}-${{ runner.os }}-rust-1.99.0-
 
+      - name: Load the unreleased Server
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/unreleased.sh image
+      - name: Use the unreleased SDK
+        run: scripts/ci/unreleased.sh sdk rust-laravel
+
       - name: Build the app
         working-directory: apps/rust-laravel
         run: cargo build --locked
@@ -62,6 +70,12 @@ jobs:
           # Same tag and digest as the tuple's Docker Hub image.
           SAMPLE_APP_SERVER_REPOSITORY: ghcr.io/durable-workflow/server
         run: scripts/dev test rust-laravel
+
+      - name: Follow the README's steps
+        timeout-minutes: 6
+        if: always()
+        run: |
+          python3 scripts/ci/readme_steps.py rust-laravel 8006
 
       - name: Remove the Server
         if: always()

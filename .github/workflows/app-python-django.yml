@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   e2e:
@@ -29,11 +30,24 @@ jobs:
         with:
           clients: pip,python
 
+      - name: Load the unreleased Server
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/unreleased.sh image
+      - name: Use the unreleased SDK
+        run: scripts/ci/unreleased.sh sdk python-django
+
       - name: Run the order scenario
         env:
           # Same tag and digest as the tuple's Docker Hub image.
           SAMPLE_APP_SERVER_REPOSITORY: ghcr.io/durable-workflow/server
         run: scripts/dev test python-django
+
+      - name: Follow the README's steps
+        timeout-minutes: 6
+        if: always()
+        run: |
+          python3 scripts/ci/readme_steps.py python-django 8004
 
       - name: Remove the Server
         if: always()

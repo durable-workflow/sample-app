@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   scenario:
@@ -50,6 +51,13 @@ jobs:
           tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/laravel-cli" --strip-components 1
           echo "$RUNNER_TEMP/laravel-cli" >> "$GITHUB_PATH"
 
+      - name: Load the unreleased Server
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/unreleased.sh image
+      - name: Use the unreleased SDK
+        run: scripts/ci/unreleased.sh sdk go-laravel
+
       - name: Vet and build the app
         working-directory: apps/go-laravel
         run: |
@@ -63,6 +71,12 @@ jobs:
           # Same tag and digest as the tuple's Docker Hub image.
           SAMPLE_APP_SERVER_REPOSITORY: ghcr.io/durable-workflow/server
         run: scripts/dev test go-laravel
+
+      - name: Follow the README's steps
+        timeout-minutes: 6
+        if: always()
+        run: |
+          python3 scripts/ci/readme_steps.py go-laravel 8001
 
       - name: Stop the Server
         if: always()
