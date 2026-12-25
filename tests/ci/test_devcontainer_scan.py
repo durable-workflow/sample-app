@@ -188,6 +188,68 @@ class ScanPolicyTests(unittest.TestCase):
                 SCAN.database_metadata(path, now)
 
 
+class KernelHeaderTests(unittest.TestCase):
+    """A CVE of the kernel is set aside while linux-libc-dev provably has only headers."""
+
+    KEY = "pkg:deb/debian/linux-libc-dev@6.1.195-1"
+
+    def setUp(self):
+        self.policy = json.loads((DIRECTORY / "devcontainer-security.json").read_text())
+        self.finding = {"VulnerabilityID": "CVE-1", "PkgName": "linux-libc-dev", "InstalledVersion": "6.1.195-1",
+                        "FixedVersion": "", "Severity": "CRITICAL", "PkgIdentifier": {"PURL": self.KEY + "?arch=amd64"}}
+        names = [f"usr/include/linux/h{number}.h" for number in range(499)] + ["usr/share/doc/linux-libc-dev/copyright"]
+        self.files = [{"SPDXID": f"file-{number}", "fileName": name, "fileTypes": ["TEXT"]}
+                      for number, name in enumerate(names)]
+        self.package = {"SPDXID": "package", "name": "linux-libc-dev", "externalRefs": [
+            {"referenceType": "purl", "referenceLocator": self.KEY + "?arch=amd64&upstream=linux"}]}
+
+    def assess(self, listed=None):
+        spdx = {"packages": [self.package], "files": self.files, "relationships": [
+            {"spdxElementId": "package", "relationshipType": "CONTAINS", "relatedSpdxElement": file["SPDXID"]}
+            for file in listed or self.files]}
+        report = {"SchemaVersion": 2, "Metadata": {"OS": {"Family": "debian", "Name": "12"}}, "Results": [
+            {"Type": kind, "Packages": [{"Name": "fixture"}], "Vulnerabilities": [self.finding] if kind == "debian" else []}
+            for kind in self.policy["required_package_types"]]}
+        return SCAN.assess_report(report, spdx, self.policy)
+
+    def assert_blocked(self, listed=None):
+        result = self.assess(listed)
+        self.assertEqual((len(result["blocked"]), result["kernel_code_absent"]), (1, []))
+
+    def test_a_kernel_cve_is_set_aside_and_stays_in_the_receipt(self):
+        result = self.assess()
+        self.assertEqual(result["blocked"], [])
+        self.assertEqual([(row["id"], row["header_files"]) for row in result["kernel_code_absent"]], [("CVE-1", 500)])
+
+    def test_only_the_kernels_header_package_is_covered(self):
+        reference = self.package["externalRefs"][0]
+        reference["referenceLocator"] = self.KEY + "?arch=amd64&upstream=other"
+        self.assert_blocked()
+        other = self.KEY.replace("linux-libc-dev", "linux-image-amd64")
+        reference["referenceLocator"] = other + "?upstream=linux"
+        self.finding["PkgIdentifier"]["PURL"] = other
+        self.assert_blocked()
+
+    def test_a_cve_with_a_fixed_version_is_blocked(self):
+        self.finding["FixedVersion"] = "6.1.196-1"
+        self.assert_blocked()
+        self.finding["Severity"] = "HIGH"
+        self.assert_blocked()
+
+    def test_a_short_or_incomplete_list_of_files_proves_nothing(self):
+        self.assert_blocked(self.files[:499])
+        self.assert_blocked(self.files + [{"SPDXID": "file that the SBOM doesn't describe"}])
+
+    def test_any_other_file_or_type_is_blocked(self):
+        for change in ({"fileName": "usr/lib/module.ko"}, {"fileName": "usr/include/tool"}, {"fileName": "usr/src/x.h"},
+                       {"fileTypes": ["BINARY"]}, {"fileTypes": ["TEXT", "BINARY"]}, {"fileTypes": []}):
+            with self.subTest(change=change):
+                original = self.files[0]
+                self.files[0] = dict(original, **change)
+                self.assert_blocked()
+                self.files[0] = original
+
+
 class GeneratorTests(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads((DIRECTORY / "devcontainer-security.json").read_text())
