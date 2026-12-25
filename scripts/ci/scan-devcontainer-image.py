@@ -100,6 +100,33 @@ def verify_source_mappings(report, mappings):
         raise ValueError("Scanner omitted an attested Debian package")
 
 
+def kernel_header_files(spdx, key):
+    """Count the files of linux-libc-dev, if the attested SBOM proves that it has only headers.
+
+    Trivy reports every CVE of the kernel for this package. The kernel isn't in the
+    image, so a CVE without a fixed version is set aside as long as this proof holds.
+    Returns None without the proof: an SBOM that lists few files proves nothing.
+    """
+    packages = [package for package in spdx["packages"] for reference in package.get("externalRefs", [])
+                if reference.get("referenceType") == "purl" and purl_key(reference["referenceLocator"]) == key
+                and key.startswith("pkg:deb/debian/linux-libc-dev@")
+                and dict(parse_qsl(reference["referenceLocator"].partition("?")[2])).get("upstream", "").split("@")[0] == "linux"]
+    if len(packages) != 1:
+        return None
+    contained = {row["relatedSpdxElement"] for row in spdx.get("relationships", [])
+                 if row["spdxElementId"] == packages[0]["SPDXID"] and row["relationshipType"] == "CONTAINS"}
+    files = [file for file in spdx.get("files", []) if file["SPDXID"] in contained]
+    if len(files) < 500 or len(files) != len(contained):
+        return None
+    documents = {"usr/share/doc/linux-libc-dev/copyright", "usr/share/doc/linux-libc-dev/changelog.Debian.gz"}
+    for file in files:
+        name = file["fileName"].removeprefix("/")
+        header = name.startswith("usr/include/") and name.endswith(".h")
+        if file.get("fileTypes") != ["TEXT"] or not (header or name in documents):
+            return None
+    return len(files)
+
+
 def assess_report(report, spdx, policy, today=None):
     if report.get("SchemaVersion") != 2 or report.get("Metadata", {}).get("OS", {}).get("Family") != "debian":
         raise ValueError("Scanner did not identify the source-proven Debian inventory")
@@ -114,7 +141,7 @@ def assess_report(report, spdx, policy, today=None):
             if reference.get("referenceType") == "purl":
                 components.setdefault(purl_key(reference["referenceLocator"]), []).append(package)
     today = today or dt.datetime.now(dt.timezone.utc).date()
-    blocked, exempted, reviewed_critical, upstream_blocked, unfixed = [], [], [], [], []
+    blocked, exempted, reviewed_critical, upstream_blocked, unfixed, kernel = [], [], [], [], [], []
     for result in report["Results"]:
         for finding in result.get("Vulnerabilities", []):
             if finding["Severity"] not in ("HIGH", "CRITICAL"):
@@ -150,12 +177,16 @@ def assess_report(report, spdx, policy, today=None):
             elif deferred:
                 upstream_blocked.append(dict(row, reason=deferred["reason"], evidence=deferred["evidence"],
                                              upstream=deferred["upstream"], expires=deferred["expires"]))
+            elif (row["severity"] == "CRITICAL" and not row["fixed"] and matches and exact_version
+                  and (header_files := kernel_header_files(spdx, key))):
+                kernel.append(dict(row, header_files=header_files))
             elif row["fixed"] or row["severity"] == "CRITICAL":
                 blocked.append(row)
             else:
                 unfixed.append(row)
     return {"packages": package_counts, "blocked": blocked, "component_negatives": exempted,
             "reviewed_unfixed_critical": reviewed_critical, "upstream_blocked_high": upstream_blocked,
+            "kernel_code_absent": kernel,
             "unfixed": unfixed}
 
 
