@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "33ee4802f8f03c4d572c0edfb2bb7035",
+    "content-hash": "adbb6135e35993b9609d9d90a3178d42",
     "packages": [
         {
             "name": "apache/avro",
@@ -515,16 +515,16 @@
         },
         {
             "name": "durable-workflow/sdk",
-            "version": "3.72.0",
+            "version": "3.73.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/durable-workflow/sdk-php.git",
-                "reference": "54578b4451bb4198fa7f5197072b60ad830b5a7e"
+                "reference": "c8a9507d8db582ce232fa03f316dc2116fb59de9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/durable-workflow/sdk-php/zipball/54578b4451bb4198fa7f5197072b60ad830b5a7e",
-                "reference": "54578b4451bb4198fa7f5197072b60ad830b5a7e",
+                "url": "https://api.github.com/repos/durable-workflow/sdk-php/zipball/c8a9507d8db582ce232fa03f316dc2116fb59de9",
+                "reference": "c8a9507d8db582ce232fa03f316dc2116fb59de9",
                 "shasum": ""
             },
             "require": {
@@ -577,7 +577,7 @@
                         "laravel": "^12.77.0|^13.46.0",
                         "symfony": "^6.4|^7.0|^8.0"
                     },
-                    "product-train": "3.72.0",
+                    "product-train": "3.73.0",
                     "payload-codecs": [
                         "avro"
                     ],
@@ -597,7 +597,7 @@
                         "external-payload-references": "opaque-reference"
                     },
                     "control-plane-version": "2",
-                    "minimum-server-version": "3.77.0",
+                    "minimum-server-version": "3.82.0",
                     "version-marker-command": "record_version_marker",
                     "version-marker-helpers": [
                         "patched",
@@ -638,8 +638,8 @@
                 "issues": "https://github.com/durable-workflow/sdk-php/issues",
                 "source": "https://github.com/durable-workflow/sdk-php"
             },
-            "time": "2026-12-30T05:45:13+00:00",
-            "published-time": "2026-12-30T05:56:41+00:00"
+            "time": "2026-12-30T19:46:10+00:00",
+            "published-time": "2026-12-30T19:56:36+00:00"
         },
         {
             "name": "egulias/email-validator",
