@@ -155,7 +155,11 @@ impl From<Error> for AppError {
                 Self::Closed
             }
             Error::QueryFailed(failure) if failure.status == 404 => Self::NotFound,
-            error => Self::Failed(error.to_string()),
+            // The reason is for the log, not for the visitor.
+            error => {
+                eprintln!("durable workflow request failed: {error}");
+                Self::Failed("the workflow server refused the request".to_owned())
+            }
         }
     }
 }

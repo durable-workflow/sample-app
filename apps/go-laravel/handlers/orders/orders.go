@@ -2,6 +2,7 @@ package orders
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -134,13 +135,14 @@ func Cancel(r *web.Request) *web.Response {
 }
 
 // refused is a 409 when the Server refused a request because the order's run has
-// closed. Any other answer of the Server is shown as it is.
+// closed, and otherwise a 502. The reason is for the log, not for the visitor.
 func refused(err error) *web.Response {
 	var refusal *client.Error
 	if errors.As(err, &refusal) && refusal.Code == "run_not_active" {
 		return web.Abortf(http.StatusConflict, "order is already closed")
 	}
-	return web.Abortf(http.StatusBadGateway, "%v", err)
+	slog.Error("durable workflow request failed", "error", err)
+	return web.Abortf(http.StatusBadGateway, "the workflow server refused the request")
 }
 
 // selectWorkflow finds the order in the route, then its workflow's current

@@ -19,12 +19,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(fn ($request) => $request->expectsJson() || $request->is('orders*'));
 
         // The Server doesn't know the workflow ID of an unknown order, and
-        // refuses a signal to a closed run. Any other answer is shown as it is.
+        // refuses a signal to a closed run. The reason of any other refusal is
+        // for the log, not for the visitor.
         $expected = fn (ServerException $exception) => $exception->status === 404 || $exception->reason === 'run_not_active';
         $exceptions->report(fn (ServerException $exception) => $expected($exception) ? false : null);
         $exceptions->render(fn (ServerException $exception) => match (true) {
             $exception->status === 404 => response()->json(['message' => 'Order not found.'], 404),
             $exception->reason === 'run_not_active' => response()->json(['message' => 'Order is already closed.'], 409),
-            default => response()->json(['message' => $exception->getMessage()], 502),
+            default => response()->json(['message' => 'The workflow server refused the request.'], 502),
         });
     })->create();

@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 
 from django.conf import settings
@@ -9,6 +10,8 @@ from django.views.decorators.http import require_GET, require_POST
 from durable_workflow.errors import DurableWorkflowError, ServerError, SignalFailed, WorkflowNotFound
 
 from .client import durable_workflow_client, workflow_id
+
+logger = logging.getLogger(__name__)
 
 # A cancelled run has no result; the status query still answers for it.
 WITH_RESULT = {"completed", "failed", "terminated", "timed_out", "continued"}
@@ -30,7 +33,7 @@ def healthz(request):
 async def place_order(request):
     order = parse_order(request.body)
     if order is None:
-        return JsonResponse({"error": "item, quantity >= 1 and amount_cents >= 0 are required"}, status=422)
+        return JsonResponse({"error": "item, quantity >= 1 and amount_cents >= 1 are required"}, status=422)
     order["order_id"] = uuid.uuid4().hex
     order["approval_timeout_seconds"] = settings.ORDER_APPROVAL_TIMEOUT_SECONDS
 
@@ -107,10 +110,11 @@ async def cancel_order(request, order_id):
 
 
 def refusal(error, reason=None):
-    """Why the Server refused a request: the order's run has closed, or what it said."""
+    """409 when the order's run has closed, otherwise 502. The reason is for the log, not for the visitor."""
     if reason == "run_not_active":
         return JsonResponse({"error": "order is already closed"}, status=409)
-    return JsonResponse({"error": str(error)}, status=502)
+    logger.error("durable workflow request failed", exc_info=error)
+    return JsonResponse({"error": "the workflow server refused the request"}, status=502)
 
 
 def parse_order(body):
