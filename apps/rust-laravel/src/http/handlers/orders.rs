@@ -34,7 +34,8 @@ pub async fn store(
     };
     let workflow = workflows
         .start_with(WORKFLOW_TYPE, order, StartOptions::new().id(workflow_id(&order_id)))
-        .await?;
+        .await
+        .map_err(refusal_or)?;
 
     Ok((
         StatusCode::ACCEPTED,
