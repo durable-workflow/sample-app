@@ -187,7 +187,7 @@ history() {
   local page=$task cursor path
   path=/worker/workflow-tasks/$(jq -r .task_id <<<"$task")/history
   while :; do
-    if has_binary <<<"$page"; then log "The Server sent binary Avro."; return 1; fi
+    if jq .history_events <<<"$page" | has_binary; then log "The Server sent binary Avro."; return 1; fi
     jq -c '.history_events[] | select(.event_type | IN("ActivityScheduled", "ActivityCompleted",
       "ActivityFailed", "ActivityTimedOut", "ActivityCancelled", "SignalWaitOpened", "SignalReceived", "TimerScheduled",
       "TimerFired", "CooperativeCancellationRequested", "CooperativeCancellationDelivered"))' <<<"$page" || return 1
