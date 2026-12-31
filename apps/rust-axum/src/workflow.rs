@@ -25,6 +25,12 @@ pub struct Order {
     pub approval_timeout_seconds: u64,
 }
 
+/// What the `approval` signal carries.
+#[derive(Deserialize)]
+struct Approval {
+    approved: bool,
+}
+
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Stage {
@@ -57,7 +63,7 @@ pub fn register(worker: &mut Worker) -> Result<()> {
         "status",
         |_ctx, view: Arc<OrderView>, _args| async move { Ok(serde_json::to_value(&*view)?) },
     );
-    worker.declare_workflow_signals(WORKFLOW_TYPE, &["approval"])?;
+    worker.declare_workflow_signal::<(Approval,)>(WORKFLOW_TYPE, "approval")?;
 
     worker.register_typed_activity("orders.reserve_inventory", reserve_inventory);
     worker.register_typed_activity("orders.charge_payment", charge_payment);
@@ -132,12 +138,11 @@ async fn reserve_and_charge(
             .next_signal("approval")
             .timeout(Duration::from_secs(order.approval_timeout_seconds))
             .await?;
-        let approved = decision
-            .as_ref()
-            .and_then(|arguments| arguments.first())
-            .and_then(|approval| approval["approved"].as_bool());
+        let approval: Option<(Approval,)> = decision
+            .map(|arguments| serde_json::from_value(arguments.into()))
+            .transpose()?;
 
-        if approved != Some(true) {
+        if !matches!(approval, Some((Approval { approved: true },))) {
             let () = ctx
                 .activity_typed_with_options(
                     "orders.release_inventory",
@@ -145,7 +150,7 @@ async fn reserve_and_charge(
                     reservation_id,
                 )
                 .await?;
-            let stage = match decision {
+            let stage = match approval {
                 Some(_) => Stage::Rejected,
                 None => Stage::Expired,
             };
