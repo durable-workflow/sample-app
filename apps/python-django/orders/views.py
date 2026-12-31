@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 
 from django.conf import settings
@@ -6,9 +7,11 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
-from durable_workflow.errors import DurableWorkflowError, ServerError, SignalFailed, WorkflowNotFound
+from durable_workflow.errors import DurableWorkflowError, ServerError, WorkflowNotFound
 
 from .client import durable_workflow_client, workflow_id
+
+logger = logging.getLogger(__name__)
 
 # A cancelled run has no result; the status query still answers for it.
 WITH_RESULT = {"completed", "failed", "terminated", "timed_out", "continued"}
@@ -30,20 +33,23 @@ def healthz(request):
 async def place_order(request):
     order = parse_order(request.body)
     if order is None:
-        return JsonResponse({"error": "item, quantity >= 1 and amount_cents >= 0 are required"}, status=422)
+        return JsonResponse({"error": "item, quantity >= 1 and amount_cents >= 1 are required"}, status=422)
     order["order_id"] = uuid.uuid4().hex
     order["approval_timeout_seconds"] = settings.ORDER_APPROVAL_TIMEOUT_SECONDS
 
     async with durable_workflow_client() as client:
-        handle = await client.start_workflow(
-            workflow_type="orders.approval",
-            workflow_id=workflow_id(order["order_id"]),
-            task_queue=settings.DURABLE_WORKFLOW_TASK_QUEUE,
-            input=[order],
-            # Give the run room to finish after the approval window closes.
-            run_timeout_seconds=order["approval_timeout_seconds"] + 600,
-            execution_timeout_seconds=order["approval_timeout_seconds"] + 600,
-        )
+        try:
+            handle = await client.start_workflow(
+                workflow_type="orders.approval",
+                workflow_id=workflow_id(order["order_id"]),
+                task_queue=settings.DURABLE_WORKFLOW_TASK_QUEUE,
+                input=[order],
+                # Give the run room to finish after the approval window closes.
+                run_timeout_seconds=order["approval_timeout_seconds"] + 600,
+                execution_timeout_seconds=order["approval_timeout_seconds"] + 600,
+            )
+        except DurableWorkflowError as error:
+            return refusal(error)
     return JsonResponse(
         {"order_id": order["order_id"], "workflow_id": handle.workflow_id, "run_id": handle.run_id},
         status=202,
@@ -64,8 +70,6 @@ async def order_detail(request, order_id):
             if execution.status == "cancelled":
                 view["stage"] = "cancelled"
             return JsonResponse(view)
-        except WorkflowNotFound:
-            return JsonResponse({"error": "order not found"}, status=404)
         except DurableWorkflowError as error:
             return refusal(error)
 
@@ -84,10 +88,8 @@ async def decide_approval(request, order_id):
         order = client.get_workflow_handle(workflow_id(order_id))
         try:
             await order.signal("approval", [{"approved": approved}])
-        except WorkflowNotFound:
-            return JsonResponse({"error": "order not found"}, status=404)
-        except SignalFailed as error:
-            return refusal(error, error.reason)
+        except DurableWorkflowError as error:
+            return refusal(error)
     return JsonResponse({"order_id": order_id, "approved": approved}, status=202)
 
 
@@ -99,18 +101,20 @@ async def cancel_order(request, order_id):
             # The workflow receives the request where it waits, and releases
             # the inventory before it ends.
             await client.get_workflow_handle(workflow_id(order_id)).cancel()
-        except WorkflowNotFound:
-            return JsonResponse({"error": "order not found"}, status=404)
-        except ServerError as error:
-            return refusal(error, error.reason())
+        except DurableWorkflowError as error:
+            return refusal(error)
     return JsonResponse({"order_id": order_id}, status=202)
 
 
-def refusal(error, reason=None):
-    """Why the Server refused a request: the order's run has closed, or what it said."""
+def refusal(error):
+    """404 for an unknown order, 409 once its run has closed, otherwise 502, with the reason only in the log."""
+    if isinstance(error, WorkflowNotFound):
+        return JsonResponse({"error": "order not found"}, status=404)
+    reason = error.reason() if isinstance(error, ServerError) else getattr(error, "reason", None)
     if reason == "run_not_active":
         return JsonResponse({"error": "order is already closed"}, status=409)
-    return JsonResponse({"error": str(error)}, status=502)
+    logger.error("durable workflow request failed", exc_info=error)
+    return JsonResponse({"error": "the workflow server refused the request"}, status=502)
 
 
 def parse_order(body):

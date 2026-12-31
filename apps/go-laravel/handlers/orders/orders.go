@@ -2,6 +2,7 @@ package orders
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -55,7 +56,7 @@ func Store(r *web.Request) *web.Response {
 		ApprovalTimeoutSeconds: int64(services.From(r).ApprovalTimeout / time.Second),
 	}, dwlaravel.ID("order-"+order.ID))
 	if err != nil {
-		return web.Fail(err)
+		return refused(err)
 	}
 	order.WorkflowID = run.WorkflowID
 	if err := model.Create(r, &order); err != nil {
@@ -72,11 +73,11 @@ func Store(r *web.Request) *web.Response {
 func Show(r *web.Request) *web.Response {
 	run, err := selectWorkflow(r)
 	if err != nil {
-		return web.Fail(err)
+		return refused(err)
 	}
 	description, err := run.Describe(r)
 	if err != nil {
-		return web.Fail(err)
+		return refused(err)
 	}
 	var view durable.OrderView
 	cancelled := description.Status == dw.RunStatusCancelled // a cancelled run has no result
@@ -106,7 +107,7 @@ func (f *Decide) Rules() validation.Rules {
 func Approve(r *web.Request) *web.Response {
 	run, err := selectWorkflow(r)
 	if err != nil {
-		return web.Fail(err)
+		return refused(err)
 	}
 	form, err := r.Validate[Decide]()
 	if err != nil {
@@ -125,7 +126,7 @@ func Approve(r *web.Request) *web.Response {
 func Cancel(r *web.Request) *web.Response {
 	run, err := selectWorkflow(r)
 	if err != nil {
-		return web.Fail(err)
+		return refused(err)
 	}
 	if _, err := run.Cancel(r, client.CancelOptions{}); err != nil {
 		return refused(err)
@@ -134,13 +135,18 @@ func Cancel(r *web.Request) *web.Response {
 }
 
 // refused is a 409 when the Server refused a request because the order's run has
-// closed. Any other answer of the Server is shown as it is.
+// closed, and otherwise a 502. The reason is for the log, not for the visitor.
+// An error that isn't the SDK's, such as an unknown order, is Laravel's to answer.
 func refused(err error) *web.Response {
 	var refusal *client.Error
-	if errors.As(err, &refusal) && refusal.Code == "run_not_active" {
+	if !errors.As(err, &refusal) {
+		return web.Fail(err)
+	}
+	if refusal.Code == "run_not_active" {
 		return web.Abortf(http.StatusConflict, "order is already closed")
 	}
-	return web.Abortf(http.StatusBadGateway, "%v", err)
+	slog.Error("durable workflow request failed", "error", err)
+	return web.Abortf(http.StatusBadGateway, "the workflow server refused the request")
 }
 
 // selectWorkflow finds the order in the route, then its workflow's current

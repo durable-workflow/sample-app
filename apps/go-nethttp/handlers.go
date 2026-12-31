@@ -189,8 +189,8 @@ func closedOrServerError(w http.ResponseWriter, err error) {
 	serverError(w, err)
 }
 
-// serverError answers with what the Server said.
+// serverError answers 502. The reason is for the log, not for the visitor.
 func serverError(w http.ResponseWriter, err error) {
 	slog.Error("durable workflow request failed", "error", err)
-	writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+	writeJSON(w, http.StatusBadGateway, map[string]string{"error": "the workflow server refused the request"})
 }

@@ -33,12 +33,17 @@ export async function routes(app: FastifyInstance, { client }: { client: Client 
     if (error instanceof ServerError) {
       if (error.status === 404) return reply.code(404).send({ message: 'order not found' });
       if (error.reason === 'run_not_active') return reply.code(409).send({ message: 'order is already closed' });
-      return reply.code(502).send({ message: error.message });
     }
-    if (error instanceof WorkflowQueryFailedError) return reply.code(502).send({ message: error.message });
     // Fastify answers 400 for a body that isn't JSON or doesn't match its schema.
     const code = error.statusCode === 400 ? 422 : (error.statusCode ?? 500);
-    return reply.code(code).send({ message: error.message });
+    if (code < 500) return reply.code(code).send({ message: error.message });
+
+    // The reason is for the log, not for the visitor.
+    console.error('request failed:', error);
+    if (error instanceof ServerError || error instanceof WorkflowQueryFailedError) {
+      return reply.code(502).send({ message: 'the workflow server refused the request' });
+    }
+    return reply.code(500).send({ message: 'internal error' });
   });
 
   app.get('/', (_request, reply) => reply.type('text/html').send(page));
