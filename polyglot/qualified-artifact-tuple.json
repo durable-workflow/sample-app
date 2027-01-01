@@ -7,9 +7,9 @@
     "cli": "2.50.0",
     "sdk-go": "1.38.0",
     "sdk-php": "3.79.0",
-    "sdk-python": "2.74.0",
+    "sdk-python": "2.75.0",
     "sdk-rust": "6.27.0",
-    "sdk-typescript": "0.14.1",
+    "sdk-typescript": "0.14.2",
     "server": "3.84.0",
     "workflow": "2.52.1"
   }
