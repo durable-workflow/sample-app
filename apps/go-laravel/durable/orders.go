@@ -90,10 +90,10 @@ func approveOrder(ctx workflow.Context, order Order) (OrderView, error) {
 		state.view.Stage = StageAwaitingApproval
 		// A durable timer bounds the wait: it fires on time even if no
 		// worker is running when the window closes.
-		decided, err := workflow.AwaitCondition(ctx, workflow.ConditionOptions{
+		window := time.Duration(order.ApprovalTimeoutSeconds) * time.Second
+		decided, err := workflow.AwaitConditionFor(ctx, window, workflow.ConditionOptions{
 			Key:      "approval",
 			Revision: "v1",
-			Timeout:  time.Duration(order.ApprovalTimeoutSeconds) * time.Second,
 		}, func() bool { return state.decision != nil })
 		if err != nil {
 			return OrderView{}, saga.Compensate(ctx, err)
